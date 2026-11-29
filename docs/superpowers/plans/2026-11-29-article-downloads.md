@@ -35,4 +35,4 @@ Use the owner's Write A Catalyst story (ID `2b2632f42203`) for the member-only c
 - [ ] Set `ARTICLE_MEDIUM_COOKIES_FILE=/etc/ytdown/secrets/cookies_medium.txt` in the environment of `ytdown.service` and configure the Telegram owner's ID. Restart the updated bot and verify that the unit is active.
 - [ ] In the owner's private Telegram chat, run **DOCX + PDF** for story `2b2632f42203`. Check both documents against the signed-in story as described above. Record the result without storing cookies or the article in deployment logs.
 
-The production host returned HTTP 403 for the pilot URL with the supplied session on 2026-11-29. An authenticated browser HTML file is the available input for this article until Medium accepts the bot's request. The live member-only export remains unverified.
+On 2026-11-29 a curl probe returned HTTP 403. The bot's HTTPS reader received the member-only story from Medium using the supplied session on the same host. In the selected post's argument-keyed content object, Medium marked the response as a full read. The body model contained 63 blocks. Use that model to check the generated documents against the authenticated page.

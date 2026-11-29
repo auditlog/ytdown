@@ -78,6 +78,22 @@ def test_public_short_article():
     assert articles.parse_article(raw.encode(), URL).title == "Title"
 
 
+@pytest.mark.parametrize("locked", [True, False])
+def test_member_access_from_argument_keyed_post_content(locked):
+    post = {
+        "id": STORY_ID,
+        "isLocked": True,
+        'content({"postMeteringOptions":{}})': {"isLockedPreviewOnly": locked},
+    }
+    state = json.dumps({"Post:" + STORY_ID: post})
+    raw = f"<script>window.__APOLLO_STATE__ = {state};</script>{BODY}".encode()
+    if locked:
+        with pytest.raises(MediaError):
+            articles.parse_article(raw, URL)
+    else:
+        assert articles.parse_article(raw, URL).blocks[-1].spans[0].text == "Ostatni akapit."
+
+
 def test_actual_documents(tmp_path):
     article = articles.parse_article(page(), URL)
     assert article.author == "Autor"

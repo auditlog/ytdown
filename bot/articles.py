@@ -112,6 +112,18 @@ def _story_access(doc, story_id) -> bool | None:
         try:
             state, _ = json.JSONDecoder().raw_decode(script[match.end() :])
             post = state.get("Post:" + story_id, {})
+            if post.get("id", story_id) != story_id:
+                continue
+            # Apollo keys queried with arguments include their serialized arguments.
+            # A post can be member-only while its content is fully unlocked for this viewer.
+            previews = []
+            for key, value in post.items():
+                if key == "content" or key.startswith("content("):
+                    flag = resolve(state, value).get("isLockedPreviewOnly")
+                    if isinstance(flag, bool):
+                        previews.append(flag)
+            if previews:
+                return not any(previews)
             edge = resolve(state, post.get("viewerEdge"))
             content = resolve(state, edge.get("fullContent"))
             if content.get("isLockedPreviewOnly") is False:
