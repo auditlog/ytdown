@@ -236,33 +236,7 @@ class SessionStore:
 
     def _cleanup_if_empty(self, chat_id: int) -> None:
         session = self._sessions.get(chat_id)
-        if session is None:
-            return
-        if (
-            session.awaiting_pin is None
-            and session.pending_action is None
-            and session.current_url is None
-            and session.time_range is None
-            and session.playlist_data is None
-            and session.download_progress is None
-            and session.platform is None
-            and session.spotify_resolved is None
-            and session.spotify_video is None
-            and session.spotify_collection is None
-            and session.instagram_carousel is None
-            and session.tiktok_gallery is None
-            and session.audio_file_path is None
-            and session.audio_file_title is None
-            and session.video_file_path is None
-            and session.media_selection is None
-            and session.subtitle_pending is None
-            and session.transcript_contexts is None
-            and session.pending_transcript_prompt is None
-            and session.pending_trim is None
-            and session.pending_archive_jobs is None
-            and session.archived_deliveries is None
-            and session.partial_archive_workspaces is None
-        ):
+        if session is not None and all(value is None for value in vars(session).values()):
             self._sessions.pop(chat_id, None)
 
 

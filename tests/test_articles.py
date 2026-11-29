@@ -223,6 +223,40 @@ def test_html_replayed_after_pin():
 
 
 @pytest.mark.asyncio
+async def test_pdf_button_in_fresh_runtime_chat(monkeypatch, tmp_path):
+    from bot import telegram_callbacks
+    from bot.handlers import inbound_media
+    from tests.telegram_commands_support import _attach_runtime
+
+    link, context = update_context()
+    link.message = link.effective_message
+    link.message.text = URL
+    runtime = _attach_runtime(context, authorized_users={73})
+    runtime.config["ADMIN_CHAT_ID"] = "73"
+    monkeypatch.setattr(inbound_media, "check_rate_limit", lambda _: True)
+    monkeypatch.setattr(telegram_callbacks, "check_rate_limit", lambda _: True)
+    monkeypatch.setattr(handlers, "DOWNLOAD_PATH", tmp_path)
+    monkeypatch.setattr(
+        handlers, "fetch_medium", Mock(return_value=articles.parse_article(page(), URL))
+    )
+
+    await inbound_media.handle_youtube_link(link, context)
+    keyboard = link.message.reply_text.await_args.kwargs["reply_markup"].inline_keyboard
+    button = next(b for row in keyboard for b in row if b.text == "PDF")
+
+    click, callback_context = update_context()
+    callback_context.application = context.application
+    click.callback_query.data = button.callback_data
+    click.callback_query.answer = AsyncMock()
+    await telegram_callbacks.handle_callback(click, callback_context)
+
+    callback_context.bot.send_document.assert_awaited_once()
+    assert callback_context.bot.send_document.await_args.kwargs["filename"].endswith(".pdf")
+    await telegram_callbacks.handle_callback(click, callback_context)
+    callback_context.bot.send_document.assert_awaited_once()
+
+
+@pytest.mark.asyncio
 async def test_import_saved_file_via_normal_handlers(monkeypatch, tmp_path):
     from bot import telegram_callbacks
     from bot.handlers import command_access
