@@ -35,7 +35,8 @@ class _PinnedHTTPS(http.client.HTTPSConnection):
             raise
 
 
-def fetch_public(url: str, *, max_bytes=2 * 1024**2, destination=None, cancellation=None):
+def fetch_public(url: str, *, max_bytes=2 * 1024**2, destination=None, cancellation=None,
+                 allowed_hosts=None, headers_for_url=None):
     """Return bytes (small documents) or write a bounded media stream to disk."""
     deadline = time.monotonic() + 300
     destination = Path(destination) if destination is not None else None
@@ -53,6 +54,11 @@ def fetch_public(url: str, *, max_bytes=2 * 1024**2, destination=None, cancellat
                 or parsed.port not in (None, 443)
             ):
                 raise MediaError("Wymagany jest publiczny adres HTTPS bez danych logowania.")
+            if allowed_hosts is not None and parsed.hostname not in allowed_hosts:
+                raise MediaError("Przekierowanie prowadzi poza obsługiwaną domenę.")
+            headers = {"User-Agent": "ytdown/1.0 media-reader", "Accept-Encoding": "identity"}
+            if headers_for_url is not None:
+                headers.update(headers_for_url(url))
             connection = _PinnedHTTPS(parsed.hostname, public_address(parsed.hostname))
             target = parsed.path or "/"
             if parsed.query:
@@ -60,7 +66,7 @@ def fetch_public(url: str, *, max_bytes=2 * 1024**2, destination=None, cancellat
             connection.request(
                 "GET",
                 target,
-                headers={"User-Agent": "ytdown/1.0 media-reader", "Accept-Encoding": "identity"},
+                headers=headers,
             )
             response = connection.getresponse()
             if response.status in (301, 302, 303, 307, 308):

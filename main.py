@@ -25,6 +25,7 @@ from bot.config import initialize_runtime
 from bot.cleanup import monitor_disk_space, periodic_cleanup
 from bot.cli import parse_arguments, cli_mode, curses_main
 from bot.runtime import attach_runtime, build_app_runtime, get_config_value_for
+from bot.handlers.articles import handle_html_upload
 from bot.handlers.command_access import (
     start,
     help_command,
@@ -213,6 +214,8 @@ def register_handlers(application) -> None:
     application.add_handler(CommandHandler("spotify_login", spotify_login_command, filters=NEW_MESSAGES))
     application.add_handler(CommandHandler("spotify_logout", spotify_logout_command, filters=NEW_MESSAGES))
 
+    html_filter = filters.Document.MimeType("text/html") | filters.Document.FileExtension("html") | filters.Document.FileExtension("htm")
+    application.add_handler(MessageHandler(html_filter & NEW_MESSAGES, handle_html_upload))
     # Handler for text messages (including PIN and links)
     application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND & NEW_MESSAGES, handle_youtube_link))
 

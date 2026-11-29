@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, urlparse, urlsplit
 
 from bot.platforms import all_domains, detect_by_domain, get_platform
 
@@ -101,7 +101,21 @@ def _offline_redirect_target(url: str) -> str | None:
     return None
 
 
-def extract_url_from_text(text) -> str | None:
+MEDIUM_HOSTS = frozenset({"medium.com", "www.medium.com"})
+STORY_PATH = re.compile(r"/(?:p/|(?:[@\w.%-]+/)?(?:[\w.%-]+-)?)([a-f\d]{12})/?$")
+
+
+def medium_story_url(url):
+    try:
+        parts = urlsplit(url)
+        if parts.scheme == "https" and parts.netloc.lower() in MEDIUM_HOSTS and STORY_PATH.fullmatch(parts.path):
+            return f"https://{parts.netloc.lower()}{parts.path}"
+    except (ValueError, TypeError):
+        pass
+    return None
+
+
+def extract_url_from_text(text, *, include_articles=False) -> str | None:
     """Return the first supported URL found in free-form text, or None.
 
     Handles messages where the user prefixes the link with descriptive text
@@ -115,6 +129,10 @@ def extract_url_from_text(text) -> str | None:
         return None
     for match in _URL_PATTERN.finditer(text):
         candidate = match.group(0).rstrip(_URL_TRAILING_PUNCT)
+        if include_articles:
+            story = medium_story_url(candidate)
+            if story:
+                return story
         resolved = _offline_redirect_target(candidate) or candidate
         if validate_url(resolved):
             return resolved

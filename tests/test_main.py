@@ -190,7 +190,7 @@ def test_main_starts_bot_in_non_cli_mode(monkeypatch):
         AUDIO=DummyFilter(),
         VIDEO=DummyFilter(),
         UpdateType=SimpleNamespace(MESSAGE=DummyFilter()),
-        Document=SimpleNamespace(MimeType=lambda *_: DummyFilter()),
+        Document=SimpleNamespace(MimeType=lambda *_: DummyFilter(), FileExtension=lambda *_: DummyFilter()),
     )
     monkeypatch.setattr(app_main, "filters", filters)
 

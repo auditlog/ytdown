@@ -34,6 +34,7 @@ TRANSIENT_FLOW_FIELDS = (
     "subtitle_pending",
     "transcript_contexts",
     "pending_transcript_prompt",
+    "pending_article",
     "pending_trim",
 )
 
@@ -51,6 +52,7 @@ TRANSIENT_FLOW_LEGACY_KEYS = (
     "subtitle_pending",
     "transcript_contexts",
     "pending_transcript_prompt",
+    "pending_article",
     "pending_trim",
 )
 
@@ -58,7 +60,7 @@ TRANSIENT_FLOW_LEGACY_KEYS = (
 class AuthSessionData(MutableMapping[str, object]):
     """Mutable auth state view backed by SessionStore when runtime is present."""
 
-    _PENDING_KEYS = ("pending_url", "pending_audio", "pending_video")
+    _PENDING_KEYS = ("pending_url", "pending_audio", "pending_video", "pending_article_html")
 
     def __init__(self, context: ContextTypes.DEFAULT_TYPE, chat_id: int) -> None:
         self._context = context
@@ -76,7 +78,7 @@ class AuthSessionData(MutableMapping[str, object]):
             return runtime.session_store.get_field(self._chat_id, "pending_action")
 
         legacy = self._legacy()
-        for kind in ("url", "audio", "video"):
+        for kind in ("url", "audio", "video", "article_html"):
             key = f"pending_{kind}"
             if key in legacy:
                 return {"kind": kind, "payload": legacy[key]}

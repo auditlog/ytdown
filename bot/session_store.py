@@ -112,6 +112,7 @@ class SessionState:
     subtitle_pending: dict[str, Any] | None = None
     transcript_contexts: dict[str, TranscriptContext] | None = None
     pending_transcript_prompt: PendingTranscriptPrompt | None = None
+    pending_article: dict[str, Any] | None = None
     pending_trim: PendingTrimInput | None = None
     pending_archive_jobs: dict[str, ArchiveJobState] | None = None
     archived_deliveries: dict[str, ArchivedDeliveryState] | None = None

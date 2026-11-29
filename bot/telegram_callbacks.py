@@ -160,6 +160,11 @@ async def _route_callback(update: Update, context: ContextTypes.DEFAULT_TYPE, da
     query = update.callback_query
     chat_id = update.effective_chat.id
 
+    if data.startswith("article_"):
+        from bot.handlers.articles import export_article
+        await export_article(update, context, data)
+        return
+
     if data.startswith("media_"):
         await handle_media_callback(update, context, data)
         return

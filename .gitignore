@@ -64,3 +64,4 @@ git/
 # Credential files - any cookie jar, never commit
 *cookies*.txt
 *_cookies.txt
+cookies_medium.txt

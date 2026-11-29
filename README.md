@@ -376,6 +376,19 @@ Bot automatycznie wykrywa brak cookies i wyświetla odpowiedni komunikat.
 
 **UWAGA**: Plik `cookies.txt` zawiera dane sesji — nie udostępniaj go i nie commituj do repozytorium! Jest ignorowany przez git.
 
+#### Medium article downloads
+
+In the private chat associated with a positive `ADMIN_CHAT_ID`, send a Medium
+story link and choose DOCX, PDF, or both. Set `ARTICLE_MEDIUM_COOKIES_FILE` to
+the path of a dedicated Netscape cookie file on the Telegram bot host. The
+service reads it again for each request. PDF export uses DejaVu Sans fonts
+from the Linux `fonts-dejavu-core` package.
+
+If Medium requests browser verification, open the full article in your signed-in
+browser, save the page as HTML and send the individual HTML file (up to 5 MiB)
+to the bot. The import converts the text present in that file offline and uses
+captions or alt text for illustrations.
+
 #### Osobny plik cookies dla Spotify (`spotify_cookies.txt`)
 
 Pobieranie wideo i audio prosto ze Spotify korzysta z **osobnego** słoika ciasteczek —

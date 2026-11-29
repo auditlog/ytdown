@@ -24,6 +24,7 @@ from bot.security_limits import (
 )
 from bot.security_pin import get_block_remaining_seconds, is_user_blocked
 from bot.security_policy import (
+    medium_story_url,
     detect_platform,
     estimate_file_size,
     extract_url_from_text,
@@ -284,7 +285,7 @@ async def handle_youtube_link(update: Update, context: ContextTypes.DEFAULT_TYPE
         # Extract URL up-front so that the replay after successful PIN auth
         # (command_access replays pending_action via process_youtube_link,
         # which expects a clean URL) gets the same input as the authorized path.
-        pending_payload = extract_url_from_text(message_text) or message_text
+        pending_payload = extract_url_from_text(message_text, include_articles=True) or message_text
         store_pending_action(_get_auth_state(context, chat_id), kind="url", payload=pending_payload)
         await update.message.reply_text(
             "Wymagane uwierzytelnienie!\n\n"
@@ -320,9 +321,13 @@ async def handle_youtube_link(update: Update, context: ContextTypes.DEFAULT_TYPE
 
     # Extract the first supported URL if the message contains descriptive text
     # around the link (e.g. "please download: https://youtu.be/...").
-    extracted_url = extract_url_from_text(message_text)
+    extracted_url = extract_url_from_text(message_text, include_articles=True)
     if extracted_url:
         message_text = extracted_url
+
+    if medium_story_url(message_text):
+        await process_youtube_link(update, context, message_text)
+        return
 
     if "castbox.fm" in message_text:
         import asyncio
@@ -628,7 +633,14 @@ async def extracted_process_spotify_collection(
 
 
 async def extracted_process_youtube_link(update: Update, context: ContextTypes.DEFAULT_TYPE, url):
-    """Processes a media link after PIN authorization."""
+    """Dispatch an incoming or replayed URL after PIN authorization."""
+    if story := medium_story_url(url):
+        from bot.handlers.articles import offer_article
+        await offer_article(update, context, url=story)
+        return
+    if not validate_url(url):
+        await update.message.reply_text("Wyślij link do obsługiwanego materiału lub artykułu na medium.com.")
+        return
     chat_id = update.effective_chat.id
     _clear_session_context_value(context, chat_id, "video_file_path", legacy_key="video_file_path")
     _clear_session_context_value(context, chat_id, "audio_file_path", legacy_key="audio_file_path")

@@ -292,7 +292,7 @@ async def handle_pending_trim_input(update: Update, context: ContextTypes.DEFAUL
             )
             return True
         return False
-    if extract_url_from_text(text):
+    if extract_url_from_text(text, include_articles=True):
         # A new link means the user moved on; let the normal flow handle it.
         _clear_pending(context, chat_id)
         return False
