@@ -70,6 +70,23 @@ def _link(raw, base):
     return ""
 
 
+def _figure_url(figure, image):
+    if image.get("src"):
+        return image.get("src")
+    for source in [*figure.xpath(".//picture/source[@srcset]"), image]:
+        if source.get("type") not in (None, "image/jpeg", "image/png", "image/webp"):
+            continue
+        candidates = []
+        for candidate in source.get("srcset", "").split(","):
+            match = re.fullmatch(r"\s*(https://[^\s,]+)\s+(\d{1,5})w\s*", candidate)
+            if match:
+                candidates.append((int(match[2]), match[1]))
+        if candidates:
+            candidates.sort()
+            return next((url for width, url in candidates if width >= 1000), candidates[-1][1])
+    return ""
+
+
 def _spans(node, source, preserve=False):
     spans = []
 
@@ -226,7 +243,7 @@ def parse_article(raw, source=""):
                 if images and not spans:
                     spans = [Span(images[0].get("alt") or "Ilustracja")]
                 article.blocks.append(
-                    Block("figure", spans, images[0].get("src", "") if images else "")
+                    Block("figure", spans, _figure_url(node, images[0]) if images else "")
                 )
                 continue
             spans = _spans(node, source, preserve=node.tag == "pre")

@@ -161,6 +161,15 @@ def test_image_request_is_credential_free(monkeypatch):
     assert any(block.image for block in result.blocks)
 
 
+def test_medium_picture_uses_responsive_source_and_keeps_caption():
+    raw = b"""<article><h1>Story</h1><p>Body.</p><figure><picture>
+      <source type="image/webp" srcset="https://miro.medium.com/small 640w, https://miro.medium.com/large 1100w">
+      <img alt="Image"></picture><figcaption>Photo caption</figcaption></figure></article>"""
+    figure = articles.parse_article(raw).blocks[-1]
+    assert figure.image_url == "https://miro.medium.com/large"
+    assert figure.spans[0].text == "Photo caption"
+
+
 def update_context(user=73, chat_type="private"):
     msg = SimpleNamespace(reply_text=AsyncMock())
     update = SimpleNamespace(
