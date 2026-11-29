@@ -1,4 +1,4 @@
-"""Owner-only Medium links, saved HTML uploads and document delivery."""
+"""Owner-only article links, saved HTML uploads and document delivery."""
 
 import asyncio
 import logging
@@ -18,12 +18,14 @@ from bot.jobs import JobDescriptor, job_registry
 from bot.media.store import MediaError
 from bot.runtime import get_authorized_user_ids_for, get_config_value_for
 from bot.security_limits import TELEGRAM_UPLOAD_LIMIT_MB
+from bot.security_policy import wyborcza_article_url
 from bot.security_throttling import RATE_LIMIT_MESSAGE, check_rate_limit
 from bot.session_context import (
     clear_session_context_value,
     get_session_context_value,
     set_session_context_value,
 )
+from bot.wyborcza import fetch_wyborcza
 
 FIELD = "pending_article"
 DENIED = "Eksport artykułów jest dostępny dla zalogowanego właściciela w prywatnym czacie."
@@ -110,11 +112,12 @@ async def export_article(update, context, data):
     try:
         await update.callback_query.edit_message_text("Przygotowuję artykuł…")
         if pending["url"]:
+            if wyborcza_article_url(pending["url"]):
+                reader, setting = fetch_wyborcza, "ARTICLE_WYBORCZA_COOKIES_FILE"
+            else:
+                reader, setting = fetch_medium, "ARTICLE_MEDIUM_COOKIES_FILE"
             article = await asyncio.to_thread(
-                fetch_medium,
-                pending["url"],
-                get_config_value_for(context, "ARTICLE_MEDIUM_COOKIES_FILE"),
-                cancellation,
+                reader, pending["url"], get_config_value_for(context, setting), cancellation
             )
         else:
             file = await context.bot.get_file(pending["file_id"])

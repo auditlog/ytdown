@@ -24,7 +24,8 @@ from bot.security_limits import (
 )
 from bot.security_pin import get_block_remaining_seconds, is_user_blocked
 from bot.security_policy import (
-    medium_story_url,
+    article_url,
+    wyborcza_article_url,
     detect_platform,
     estimate_file_size,
     extract_url_from_text,
@@ -325,7 +326,7 @@ async def handle_youtube_link(update: Update, context: ContextTypes.DEFAULT_TYPE
     if extracted_url:
         message_text = extracted_url
 
-    if medium_story_url(message_text):
+    if article_url(message_text) or wyborcza_article_url(message_text, saved_html=True):
         await process_youtube_link(update, context, message_text)
         return
 
@@ -634,12 +635,18 @@ async def extracted_process_spotify_collection(
 
 async def extracted_process_youtube_link(update: Update, context: ContextTypes.DEFAULT_TYPE, url):
     """Dispatch an incoming or replayed URL after PIN authorization."""
-    if story := medium_story_url(url):
+    if story := article_url(url):
         from bot.handlers.articles import offer_article
         await offer_article(update, context, url=story)
         return
+    if wyborcza_article_url(url, saved_html=True):
+        await update.message.reply_text(
+            "Artykuł z tej redakcji możesz wysłać jako plik HTML. "
+            "Otwórz pełną treść w przeglądarce, zapisz stronę i prześlij plik tutaj."
+        )
+        return
     if not validate_url(url):
-        await update.message.reply_text("Wyślij link do obsługiwanego materiału lub artykułu na medium.com.")
+        await update.message.reply_text("Wyślij link do obsługiwanego materiału lub artykułu z Medium albo Wyborczej.")
         return
     chat_id = update.effective_chat.id
     _clear_session_context_value(context, chat_id, "video_file_path", legacy_key="video_file_path")

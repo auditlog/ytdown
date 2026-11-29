@@ -247,7 +247,7 @@ HELP_TEXT = (
 )
 
 HELP_ADMIN_SECTION = (
-    "\n\nArtykuły Medium\n"
+    "\n\nArtykuły z Medium i Wyborczej\n"
     "W prywatnym czacie wyślij link do artykułu lub plik HTML zapisany z przeglądarki. "
     "Wybierz DOCX, PDF albo oba formaty.\n"
     "\nKomendy administratora\n"

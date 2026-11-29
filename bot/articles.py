@@ -1,4 +1,4 @@
-"""Read one Medium story or one offline article document into ordered text blocks."""
+"""Read an online story or an offline article document into ordered text blocks."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ from PIL import Image
 
 from bot.media.network import fetch_public
 from bot.media.store import MediaError
-from bot.security_policy import MEDIUM_HOSTS, STORY_PATH, medium_story_url
+from bot.security_policy import MEDIUM_HOSTS, STORY_PATH, medium_story_url, wyborcza_article_url
 
 IMAGE_HOSTS = frozenset({"miro.medium.com"})
 HTML_LIMIT = 5 * 1024**2
@@ -175,7 +175,7 @@ def _story_access(doc, story_id) -> bool | None:
     return None
 
 
-def parse_article(raw, source=""):
+def read_article_html(raw):
     if not raw or len(raw) > HTML_LIMIT:
         raise MediaError("Plik HTML jest pusty lub przekracza limit 5 MiB.")
     try:
@@ -187,6 +187,21 @@ def parse_article(raw, source=""):
         )
     except (LookupError, ValueError, etree.LxmlError):
         raise MediaError(LAYOUT_ERROR) from None
+    return doc
+
+
+def parse_article(raw, source=""):
+    doc = read_article_html(raw)
+    canonical = doc.xpath(
+        'string((//meta[@property="og:url"]/@content | //link[@rel="canonical"]/@href)[1])'
+    )
+    if not source and (
+        doc.xpath('//*[@id="wyborcza_article_body"]')
+        or wyborcza_article_url(canonical, saved_html=True)
+    ):
+        from bot.wyborcza import parse_wyborcza_document
+
+        return parse_wyborcza_document(doc)
     bodies = doc.xpath("//article")
     if not bodies:
         raise MediaError(LAYOUT_ERROR)
@@ -224,6 +239,11 @@ def parse_article(raw, source=""):
         './/*[contains(concat(" ", normalize-space(@class), " "), " e-content ")]'
     )
     root = sections[0] if sections else body
+    return collect_article_blocks(article, root)
+
+
+def collect_article_blocks(article, root):
+    source = article.source
     block_tags = {"p", "blockquote", "pre", "li", "h1", "h2", "h3", "h4", "h5", "h6", "figure"}
     if sum(1 for _ in root.iter()) > 40_000 or len(root.text_content()) > 500_000:
         raise MediaError("Treść artykułu przekracza limit eksportu.")
@@ -266,9 +286,9 @@ def parse_article(raw, source=""):
     return article
 
 
-def _session_headers(path):
+def _session_headers(path, *, domains=MEDIUM_HOSTS, publisher="Medium"):
     if not path:
-        raise MediaError("Brak konfiguracji pliku cookies Medium.")
+        raise MediaError(f"Brak konfiguracji pliku cookies {publisher}.")
     jar = MozillaCookieJar(
         str(path),
         policy=DefaultCookiePolicy(strict_ns_domain=DefaultCookiePolicy.DomainStrictNonDomain),
@@ -279,7 +299,7 @@ def _session_headers(path):
             warnings.simplefilter("ignore", UserWarning)
             jar.load(ignore_discard=True, ignore_expires=True)
             for cookie in list(jar):
-                if cookie.domain.lower().lstrip(".") not in MEDIUM_HOSTS:
+                if cookie.domain.lower().lstrip(".") not in domains:
                     jar.clear(cookie.domain, cookie.path, cookie.name)
                 elif cookie.expires == 0:
                     # Browser exports use zero for a cookie valid until browser exit.
@@ -287,21 +307,25 @@ def _session_headers(path):
                     cookie.discard = True
     except (OSError, ValueError):
         raise MediaError(
-            "Nie można odczytać sesji Medium. Sprawdź plik cookies w formacie Netscape."
+            f"Nie można odczytać sesji {publisher}. Sprawdź plik cookies w formacie Netscape."
         ) from None
 
     def headers(url):
+        if urlsplit(url).hostname not in domains:
+            raise MediaError("Adres poza zakresem sesji wydawcy.")
         req = Request(url)
         jar.add_cookie_header(req)
         cookie = req.get_header("Cookie")
         if not cookie:
-            raise MediaError("Sesja Medium wygasła lub jest pusta. Odśwież plik cookies Medium.")
+            raise MediaError(
+                f"Sesja {publisher} wygasła lub jest pusta. Odśwież plik cookies {publisher}."
+            )
         return {"Cookie": cookie}
 
     return headers
 
 
-def _illustrations(article, cancellation):
+def _illustrations(article, cancellation, *, allowed_hosts=IMAGE_HOSTS):
     remaining = 6 * 1024**2
     deadline = time.monotonic() + 30
     figures = [b for b in article.blocks if b.image_url]
@@ -311,13 +335,13 @@ def _illustrations(article, cancellation):
         if cancellation and cancellation.event.is_set():
             raise MediaError("Przerwano pobieranie artykułu.")
         try:
-            if urlsplit(block.image_url).hostname not in IMAGE_HOSTS:
+            if urlsplit(block.image_url).hostname not in allowed_hosts:
                 continue
             raw, _ = fetch_public(
                 block.image_url,
                 max_bytes=min(remaining, 2 * 1024**2),
                 cancellation=cancellation,
-                allowed_hosts=IMAGE_HOSTS,
+                allowed_hosts=allowed_hosts,
             )
             remaining -= len(raw)
             with Image.open(BytesIO(raw), formats=["JPEG", "PNG", "WEBP"]) as im:

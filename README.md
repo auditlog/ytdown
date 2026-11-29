@@ -376,13 +376,24 @@ Bot automatycznie wykrywa brak cookies i wyświetla odpowiedni komunikat.
 
 **UWAGA**: Plik `cookies.txt` zawiera dane sesji — nie udostępniaj go i nie commituj do repozytorium! Jest ignorowany przez git.
 
-#### Medium article downloads
+#### Medium and Wyborcza article downloads
 
 In the private chat associated with a positive `ADMIN_CHAT_ID`, send a Medium
 story link and choose DOCX, PDF, or both. Set `ARTICLE_MEDIUM_COOKIES_FILE` to
 the path of a dedicated Netscape cookie file on the Telegram bot host. The
 service reads it again for each request. PDF export uses DejaVu Sans fonts
 from the Linux `fonts-dejavu-core` package.
+
+For a Wyborcza article, send its individual HTTPS link on `wyborcza.pl` in
+the same chat. Set `ARTICLE_WYBORCZA_COOKIES_FILE` to the absolute path of
+a separate Netscape export (`cookies_wyborcza.txt`, ignored by Git).
+The reader checks the session and the delivered article body before offering
+the document. It fetches editorial images from the publisher CDN without cookies.
+
+City editions, BIQdata, Wyborcza.biz, Wysokie Obcasy and Magazyn Kuchnia may
+use separate hosts. For these addresses, send a saved HTML file with the full
+article. The offline reader supports pages that use the recognized article
+template. A shared sign-in page alone does not establish subscription access.
 
 If Medium requests browser verification, open the full article in your signed-in
 browser, save the page as HTML and send the individual HTML file (up to 5 MiB)
