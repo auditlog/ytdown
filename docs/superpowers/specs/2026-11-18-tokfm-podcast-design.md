@@ -53,8 +53,8 @@ streszczenie). To nasze założenie, nie decyzja właściciela.
 - Logowanie Wyborczej (`login.wyborcza.pl`) korzysta z reCAPTCHA Enterprise.
   Automat w Chromium bez okna dostał `not-authorized`, dlatego bot nie loguje
   się hasłem.
-- Na rpi5a działa yt-dlp 2026.07.04, a usługa uruchamia
-  `/home/pi/ytdown/main.py`, więc katalog repo jest w `sys.path`.
+- Na serwerze produkcyjnym działa yt-dlp 2026.07.04, a usługa uruchamia
+  `/home/user/ytdown/main.py`, więc katalog repo jest w `sys.path`.
 
 ## 4. Podejścia
 
@@ -98,7 +98,7 @@ streszczenie). To nasze założenie, nie decyzja właściciela.
 
 **Wdrożenie (po akceptacji kodu)**
 - Linie TOK FM z cookies właściciela trzeba dopisać do `~/ytdown/cookies.txt`
-  na rpi5a. Zrobi to właściciel albo Claude za jego zgodą. Nie trafiają do git.
+  na serwerze produkcyjnym. Zrobi to właściciel albo Claude za jego zgodą. Nie trafiają do git.
 
 **Testy**
 - Ekstraktor z podmienionymi odpowiedziami HTTP: odcinek darmowy, premium

@@ -155,7 +155,7 @@ def test_reads_the_token_from_a_dotenv_file(tmp_path):
     assert local_bridge.read_token(token_file) == TOKEN
 
 
-@pytest.mark.parametrize("url", ["http://rpi5a.tail3e20a0.ts.net:9443/mcp", "https://user:pw@host/mcp"])
+@pytest.mark.parametrize("url", ["http://pi.example.ts.net:9443/mcp", "https://user:pw@host/mcp"])
 def test_refuses_plain_http_off_loopback_and_credentials_in_the_url(url):
     with pytest.raises(ValueError):
         local_bridge.Bridge(url, TOKEN, output=io.StringIO())

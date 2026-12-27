@@ -29,9 +29,9 @@ The owner has confirmed permission from Medium to download articles. Start with 
 
 Use the owner's Write A Catalyst story (ID `2b2632f42203`) for the member-only case. The signed-out view shows the introduction and the first section heading. Confirm that both documents include the sections beyond that heading and the final paragraph seen in the signed-in browser. [Owner-selected Medium article](https://medium.com/write-a-catalyst/17-one-person-ai-businesses-you-can-start-with-just-gemini-and-the-3-question-filter-to-pick-one-2b2632f42203)
 
-## Production rollout on rpi5a
+## Production rollout
 
-- [x] When deploying article support, transfer the local `cookies_medium.txt` separately over SSH to the Telegram bot host. Stage the file with restrictive permissions and install it atomically at `/etc/ytdown/secrets/cookies_medium.txt`, owned by the service account with mode `0600`. Confirm ownership, permissions and readability as the account running `ytdown.service` without printing the contents. [Deployment layout](../../mcp-rpi5a.md)
+- [x] When deploying article support, transfer the local `cookies_medium.txt` separately over SSH to the Telegram bot host. Stage the file with restrictive permissions and install it atomically at `/etc/ytdown/secrets/cookies_medium.txt`, owned by the service account with mode `0600`. Confirm ownership, permissions and readability as the account running `ytdown.service` without printing the contents. [Deployment layout](../../mcp-remote.md)
 - [x] Set `ARTICLE_MEDIUM_COOKIES_FILE=/etc/ytdown/secrets/cookies_medium.txt` in the environment of `ytdown.service` and configure the Telegram owner's ID. Restart the updated bot and verify that the unit is active.
 - [x] Export both formats for story `2b2632f42203` on the bot host and deliver them to the authorized owner’s private Telegram chat. Telegram confirmed both deliveries. The button flow was exercised in the automated integration tests.
 

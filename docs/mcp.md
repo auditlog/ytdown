@@ -1,6 +1,6 @@
 # ytdown MCP
 
-For the deployed Raspberry Pi instance, see [Private MCP on rpi5a](mcp-rpi5a.md).
+For the deployed Raspberry Pi instance, see [Private remote MCP](mcp-remote.md).
 
 The MCP entry point exposes the existing download/transcription services independently
 of Telegram. It supports one trusted owner on Linux, macOS or WSL, Python 3.12+,

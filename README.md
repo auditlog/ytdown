@@ -2,21 +2,21 @@
 
 Bot Telegram do pobierania video/audio z YouTube, Vimeo, TikTok, Instagram, LinkedIn, X oraz podcastów (Spotify, Castbox, TOK FM) z funkcjami transkrypcji i podsumowań AI.
 
-## MCP on rpi5a
+## MCP on a private host
 
 ytdown also provides an MCP server for single YouTube videos: metadata, video/audio
-downloads, transcription and summaries. The server runs on **rpi5a**, alongside
+downloads, transcription and summaries. The server runs on a private host, alongside
 the Telegram bot in a separate service and virtual environment. Claude Desktop
 connects through an SSH/stdio bridge over Tailscale; processing and API credentials
 stay on the Raspberry Pi.
 
-- [rpi5a deployment and Claude Desktop configuration, including Windows/WSL](docs/mcp-rpi5a.md)
+- [Remote deployment and Claude Desktop configuration, including Windows/WSL](docs/mcp-remote.md)
 - [MCP installation, tools, limits and ChatGPT access options](docs/mcp.md)
-- [systemd service definition](deploy/ytdown-mcp-rpi5a.service)
+- [systemd service definition](deploy/ytdown-mcp.service)
 
 The deployed HTTP endpoint is private to Tailscale and requires a bearer token.
 The backend listens on loopback; MCP is not exposed through Tailscale Funnel.
-The SSH bridge reads the token on rpi5a, so client configuration contains no token.
+The SSH bridge reads the token on the server, so client configuration contains no token.
 All authorized clients share one owner's jobs and files. YouTube cookies are
 disabled by default. ChatGPT account-side connection setup is described separately
 in the MCP guide.
@@ -43,7 +43,7 @@ available in the large-file menu, alongside 2160p, 1440p and lower presets.
 | Without `7z` | Oversized output fails with an installation message | Download limit remains 1000 MiB |
 
 Install the system `7z` executable on the server for archive support; it is
-already installed on rpi5a. Telegram transcription retains its 1000 MiB input
+already installed on the server. Telegram transcription retains its 1000 MiB input
 limit. The Telegram sizes above apply to the standard downloader; Spotify flows
 have their own limits described below.
 
@@ -63,7 +63,7 @@ are not automatically attached to the chat. See [artifact retrieval](docs/mcp.md
 Download and archive checks reserve 2 GiB of free disk space, including room for
 temporary merging or archive copies. MCP also limits each job to 22 GiB of
 temporary output and two hours of processing. Failed or cancelled MCP jobs lose
-their partial output; completed results expire after 24 hours. The rpi5a service
+their partial output; completed results expire after 24 hours. The deployed service
 allows one active MCP job. Standard Telegram downloads use separate temporary
 folders, retaining files only when handed to the pending archive workflow.
 
@@ -743,9 +743,9 @@ ytdown/
 │       ├── spotify_video_service.py # Natywne audio/wideo i napisy Spotify
 │       └── transcription_service.py # Artefakty transkrypcji i podsumowań
 ├── yt_dlp_plugins/                 # Wtyczki yt-dlp (extractor/tokfm.py: odcinki TOK FM)
-├── deploy/                         # rpi5a MCP systemd service
+├── deploy/                         # MCP systemd service
 ├── docs/mcp.md                     # MCP setup, tools and security options
-├── docs/mcp-rpi5a.md                # Remote deployment and client configuration
+├── docs/mcp-remote.md               # Remote deployment and client configuration
 ├── requirements-mcp.txt            # Optional MCP dependencies
 ├── setup_config.py                 # Narzędzie konfiguracyjne
 ├── tests/                          # Testy (~1190 testów)

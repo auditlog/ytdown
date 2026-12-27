@@ -46,8 +46,8 @@
 ## Task 1: Stałe w `bot/security_limits.py`
 
 **Files:**
-- Modify: `/mnt/c/code/ytdown/bot/security_limits.py`
-- Test: `/mnt/c/code/ytdown/tests/test_security_unit.py`
+- Modify: `bot/security_limits.py`
+- Test: `tests/test_security_unit.py`
 
 - [ ] **Step 1.1: Failing test**
 
@@ -71,8 +71,8 @@ def test_job_terminate_grace_constant_defined():
 - [ ] **Step 1.2: Run test, expect FAIL**
 
 ```bash
-source /home/pi/venv/bin/activate
-cd /mnt/c/code/ytdown
+source /home/user/venv/bin/activate
+cd <repo>
 pytest tests/test_security_unit.py -v -k "JOB_"
 ```
 
@@ -111,8 +111,8 @@ git commit -m "Add JOB_DEAD_AGE_HOURS and JOB_TERMINATE_GRACE_SEC constants"
 ## Task 2: `bot/jobs.py` — `JobCancellation`, `JobDescriptor`, `JobRegistry` (rejestracja, listowanie, unregister)
 
 **Files:**
-- Create: `/mnt/c/code/ytdown/bot/jobs.py`
-- Test: `/mnt/c/code/ytdown/tests/test_jobs.py` (create)
+- Create: `bot/jobs.py`
+- Test: `tests/test_jobs.py` (create)
 
 - [ ] **Step 2.1: Failing tests**
 
@@ -397,8 +397,8 @@ git commit -m "Add JobRegistry with JobCancellation + JobDescriptor for /stop"
 ## Task 3: `JobRegistry.cancel()` — sygnał + terminate subprocess + cancel pyrogram task
 
 **Files:**
-- Modify: `/mnt/c/code/ytdown/bot/jobs.py`
-- Modify: `/mnt/c/code/ytdown/tests/test_jobs.py`
+- Modify: `bot/jobs.py`
+- Modify: `tests/test_jobs.py`
 
 - [ ] **Step 3.1: Failing tests**
 
@@ -591,8 +591,8 @@ git commit -m "Add JobRegistry.cancel and cancel_async with subprocess/task tear
 ## Task 4: `JobRegistry.purge_dead()` — usuwanie zombie joboów
 
 **Files:**
-- Modify: `/mnt/c/code/ytdown/bot/jobs.py`
-- Modify: `/mnt/c/code/ytdown/tests/test_jobs.py`
+- Modify: `bot/jobs.py`
+- Modify: `tests/test_jobs.py`
 
 - [ ] **Step 4.1: Failing tests**
 
@@ -682,8 +682,8 @@ git commit -m "Add JobRegistry.purge_dead for zombie job cleanup"
 ## Task 5: `ArchivePartialState` w `session_store.py`
 
 **Files:**
-- Modify: `/mnt/c/code/ytdown/bot/session_store.py`
-- Modify: `/mnt/c/code/ytdown/tests/test_session_store.py`
+- Modify: `bot/session_store.py`
+- Modify: `tests/test_session_store.py`
 
 - [ ] **Step 5.1: Failing test**
 
@@ -781,8 +781,8 @@ git commit -m "Add ArchivePartialState session field for /stop recovery flow"
 ## Task 6: `pack_to_volumes` przyjmuje `cancellation`
 
 **Files:**
-- Modify: `/mnt/c/code/ytdown/bot/archive.py`
-- Modify: `/mnt/c/code/ytdown/tests/test_archive.py`
+- Modify: `bot/archive.py`
+- Modify: `tests/test_archive.py`
 
 - [ ] **Step 6.1: Failing tests**
 
@@ -1060,8 +1060,8 @@ git commit -m "Wire cancellation into pack_to_volumes (terminate + cleanup parti
 ## Task 7: `execute_download` progress hook respects cancellation
 
 **Files:**
-- Modify: `/mnt/c/code/ytdown/bot/services/download_service.py`
-- Modify: `/mnt/c/code/ytdown/tests/test_download_service.py`
+- Modify: `bot/services/download_service.py`
+- Modify: `tests/test_download_service.py`
 
 - [ ] **Step 7.1: Failing test**
 
@@ -1245,8 +1245,8 @@ git commit -m "Honor cancellation in execute_download progress hook"
 ## Task 8: `download_playlist_into` respects cancellation
 
 **Files:**
-- Modify: `/mnt/c/code/ytdown/bot/services/archive_service.py`
-- Modify: `/mnt/c/code/ytdown/tests/test_archive_service.py`
+- Modify: `bot/services/archive_service.py`
+- Modify: `tests/test_archive_service.py`
 
 - [ ] **Step 8.1: Failing test**
 
@@ -1371,8 +1371,8 @@ git commit -m "Honor cancellation in download_playlist_into loop"
 ## Task 9: `send_volumes` respects cancellation
 
 **Files:**
-- Modify: `/mnt/c/code/ytdown/bot/services/archive_service.py`
-- Modify: `/mnt/c/code/ytdown/tests/test_archive_service.py`
+- Modify: `bot/services/archive_service.py`
+- Modify: `tests/test_archive_service.py`
 
 - [ ] **Step 9.1: Failing test**
 
@@ -1501,8 +1501,8 @@ git commit -m "Honor cancellation in send_volumes loop"
 ## Task 10: `execute_playlist_archive_flow` rejestruje job, captures partial state
 
 **Files:**
-- Modify: `/mnt/c/code/ytdown/bot/services/archive_service.py`
-- Modify: `/mnt/c/code/ytdown/tests/test_archive_service.py`
+- Modify: `bot/services/archive_service.py`
+- Modify: `tests/test_archive_service.py`
 
 - [ ] **Step 10.1: Failing tests**
 
@@ -1889,9 +1889,9 @@ git commit -m "Register playlist archive flow as job; capture partial state on c
 ## Task 11: `execute_partial_archive_flow` + callbacks `arc_pack_partial_*` / `arc_purge_partial_*`
 
 **Files:**
-- Modify: `/mnt/c/code/ytdown/bot/services/archive_service.py`
-- Modify: `/mnt/c/code/ytdown/bot/handlers/download_callbacks.py`
-- Modify: `/mnt/c/code/ytdown/tests/test_archive_service.py`
+- Modify: `bot/services/archive_service.py`
+- Modify: `bot/handlers/download_callbacks.py`
+- Modify: `tests/test_archive_service.py`
 
 - [ ] **Step 11.1: Failing test**
 
@@ -2123,8 +2123,8 @@ git commit -m "Add execute_partial_archive_flow and arc_pack_partial_/purge_part
 ## Task 12: Legacy `download_playlist` (per-item-send) registers job
 
 **Files:**
-- Modify: `/mnt/c/code/ytdown/bot/handlers/playlist_callbacks.py`
-- Modify: `/mnt/c/code/ytdown/tests/test_playlist.py`
+- Modify: `bot/handlers/playlist_callbacks.py`
+- Modify: `tests/test_playlist.py`
 
 - [ ] **Step 12.1: Failing test**
 
@@ -2303,8 +2303,8 @@ git commit -m "Register legacy download_playlist as job and respect cancellation
 ## Task 13: `download_file` registers job and propagates cancellation
 
 **Files:**
-- Modify: `/mnt/c/code/ytdown/bot/handlers/download_callbacks.py`
-- Modify: `/mnt/c/code/ytdown/tests/test_callback_download_handlers.py`
+- Modify: `bot/handlers/download_callbacks.py`
+- Modify: `tests/test_callback_download_handlers.py`
 
 - [ ] **Step 13.1: Failing test**
 
@@ -2445,10 +2445,10 @@ git commit -m "Register single-file download_file as job and propagate cancellat
 ## Task 14: Transcription pipeline + summary respect cancellation
 
 **Files:**
-- Modify: `/mnt/c/code/ytdown/bot/transcription_pipeline.py`
-- Modify: `/mnt/c/code/ytdown/bot/transcription_providers.py`
-- Modify: `/mnt/c/code/ytdown/bot/services/transcription_service.py`
-- Modify: `/mnt/c/code/ytdown/tests/test_transcription.py`
+- Modify: `bot/transcription_pipeline.py`
+- Modify: `bot/transcription_providers.py`
+- Modify: `bot/services/transcription_service.py`
+- Modify: `tests/test_transcription.py`
 
 - [ ] **Step 14.1: Failing test**
 
@@ -2588,8 +2588,8 @@ git commit -m "Propagate cancellation through transcription pipeline and summary
 ## Task 15: MTProto upload tasks attach to `cancellation.pyrogram_task`
 
 **Files:**
-- Modify: `/mnt/c/code/ytdown/bot/mtproto.py`
-- Modify: `/mnt/c/code/ytdown/tests/test_mtproto.py`
+- Modify: `bot/mtproto.py`
+- Modify: `tests/test_mtproto.py`
 
 - [ ] **Step 15.1: Failing test**
 
@@ -2729,9 +2729,9 @@ git commit -m "Attach pyrogram upload task to cancellation in MTProto senders"
 ## Task 16: Komenda `/stop` + callbacks
 
 **Files:**
-- Modify: `/mnt/c/code/ytdown/bot/telegram_commands.py`
-- Modify: `/mnt/c/code/ytdown/bot/telegram_callbacks.py`
-- Modify: `/mnt/c/code/ytdown/tests/test_telegram_commands.py`
+- Modify: `bot/telegram_commands.py`
+- Modify: `bot/telegram_callbacks.py`
+- Modify: `tests/test_telegram_commands.py`
 
 - [ ] **Step 16.1: Failing tests**
 
@@ -3012,8 +3012,8 @@ git commit -m "Add /stop command and stop_* callbacks"
 ## Task 17: `cleanup.py` purges dead jobs and partial workspaces
 
 **Files:**
-- Modify: `/mnt/c/code/ytdown/bot/cleanup.py`
-- Modify: `/mnt/c/code/ytdown/tests/test_cleanup.py`
+- Modify: `bot/cleanup.py`
+- Modify: `tests/test_cleanup.py`
 
 - [ ] **Step 17.1: Failing tests**
 
@@ -3144,8 +3144,8 @@ Ten task nie ma testów automatycznych — ręczna lista kontrolna do wykonania 
 - [ ] **Step 18.1: Środowisko + start bota**
 
 ```bash
-source /home/pi/venv/bin/activate
-cd /mnt/c/code/ytdown
+source /home/user/venv/bin/activate
+cd <repo>
 python main.py
 ```
 

@@ -22,10 +22,10 @@ def env(tmp_path, monkeypatch):
     season = root / "Season 1"
     season.mkdir(parents=True)
     for number in range(1, 16):
-        (season / f"Ghosts (US) - S01E{number:02d} - Title {number} Bluray-1080p.mkv").write_bytes(b"x")
+        (season / f"Example Show - S01E{number:02d} - Title {number} Bluray-1080p.mkv").write_bytes(b"x")
     (root / "private" / "holiday").mkdir(parents=True)
     (root / "private" / "holiday" / "beach.mp4").write_bytes(b"x")
-    service = films.FilmService(str(root), "ghost", 50, tmp_path / "state", initial_folder="Season 1")
+    service = films.FilmService(str(root), "films", 50, tmp_path / "state", initial_folder="Season 1")
     monkeypatch.setattr(films, "_can_map", lambda user: False)
     monkeypatch.setattr(films, "_service", service)
     monkeypatch.setattr(films, "_allowed", lambda context, user: user == USER)
@@ -62,7 +62,7 @@ def click(env, data):
 def test_browse_pages_and_short_labels(env):
     event = click(env, f"flm_d_{env.service.token('Season 1')}_0")
     text, buttons = shown(event)
-    assert "Strona 1 z 2" in text and "Title 1" in buttons[0].text and "Ghosts" not in buttons[0].text
+    assert "Strona 1 z 2" in text and "Title 1" in buttons[0].text and "Example" not in buttons[0].text
     assert all(len(b.callback_data.encode()) <= 64 for b in buttons)
     assert any(b.text == "Napisy do całego folderu" for b in buttons)
 
@@ -158,7 +158,7 @@ def test_users_see_only_mapped_folders(env):
     buttons = [b.text for row in env.bot.send_message.call_args.kwargs["reply_markup"].inline_keyboard
                for b in row]
     assert buttons == ["📁 Season 1"]
-    for query in ("/filmy beach", r"/filmy ghost\private\holiday"):
+    for query in ("/filmy beach", r"/filmy films\private\holiday"):
         asyncio.run(films.films_command(update(query), env.context))
         assert "beach" not in env.bot.send_message.call_args.kwargs["text"]
     click(env, "flm_f_" + env.service.token("private/holiday/beach.mp4"))
@@ -190,7 +190,7 @@ def test_admin_adds_and_removes_folder(env, monkeypatch):
 
 def test_admin_pastes_unmapped_path_and_cannot_map_whole_disk(env, monkeypatch):
     monkeypatch.setattr(films, "_can_map", lambda user: True)
-    asyncio.run(films.handle_film_path(update(r"ghost\private\holiday\beach.mp4"), env.context))
+    asyncio.run(films.handle_film_path(update(r"films\private\holiday\beach.mp4"), env.context))
     call = env.bot.send_message.call_args.kwargs
     assert "private/holiday" in call["text"]
     assert call["reply_markup"].inline_keyboard[0][0].text == "✅ Dodaj ten folder"

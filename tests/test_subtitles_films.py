@@ -147,14 +147,14 @@ def test_sync_needs_enough_speech():
 
 @pytest.fixture
 def films(tmp_path):
-    root = tmp_path / "2026 ghost"
+    root = tmp_path / "2026 series"
     season = root / "Season 1"
     season.mkdir(parents=True)
     for name in ("Ep 10.mkv", "Ep 2.mkv", "notes.txt", ".hidden.mkv"):
         (season / name).write_bytes(b"x")
     (root / "@eaDir").mkdir()
     (tmp_path / "private.mkv").write_bytes(b"x")
-    return Library(root, "2026 ghost")
+    return Library(root, "2026 series")
 
 
 def test_library_lists_naturally_and_hides_system_entries(films):
@@ -173,9 +173,9 @@ def test_library_never_leaves_its_root(films):
 
 
 @pytest.mark.parametrize("text,expected", [
-    (r"\\nas\homes\share\2026 ghost\Season 1\Ep 2.mkv", "Season 1/Ep 2.mkv"),
-    (r"share\2026 ghost\Season 1", "Season 1"),
-    ("share\\2026 ghost\\", "."),
+    (r"\\server\folder\share\2026 series\Season 1\Ep 2.mkv", "Season 1/Ep 2.mkv"),
+    (r"share\2026 series\Season 1", "Season 1"),
+    ("share\\2026 series\\", "."),
     ("share\\inne\\", None),
 ])
 def test_pasted_windows_paths(films, text, expected):

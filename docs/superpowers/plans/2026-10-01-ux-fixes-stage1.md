@@ -148,4 +148,4 @@ Commit: `Make playlist buttons honest and explain 7z archives`
 
 - Pełny zestaw testów lokalnie (jedyna porażka: `test_no_legacy_node_manifests_in_project_root`).
 - Recenzja całej gałęzi.
-- Ręcznie na rpi5a (po wdrożeniu, za zgodą użytkownika): `/help` (zwykły użytkownik i admin), menu komend, „Miniaturka”, `/stop` i „⏹ Zatrzymaj” w trakcie pobierania długiego filmu, drugi link w trakcie pobierania, upload głosówki w trakcie pobierania.
+- Ręcznie na serwerze produkcyjnym (po wdrożeniu, za zgodą użytkownika): `/help` (zwykły użytkownik i admin), menu komend, „Miniaturka”, `/stop` i „⏹ Zatrzymaj” w trakcie pobierania długiego filmu, drugi link w trakcie pobierania, upload głosówki w trakcie pobierania.
