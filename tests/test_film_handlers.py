@@ -11,7 +11,7 @@ from bot.jobs import job_registry
 from bot.subtitles import audio
 from bot.subtitles.errors import BudgetExceeded, SubtitleCancelled
 from bot.subtitles.pipeline import Progress, Result
-from bot.subtitles.storage import FilmQueue, QueuedFilm
+from bot.subtitles.storage import FilmQueue, MappedFolders, QueuedFilm
 
 USER = 7
 
@@ -23,7 +23,10 @@ def env(tmp_path, monkeypatch):
     season.mkdir(parents=True)
     for number in range(1, 16):
         (season / f"Ghosts (US) - S01E{number:02d} - Title {number} Bluray-1080p.mkv").write_bytes(b"x")
-    service = films.FilmService(str(root), "ghost", 50, tmp_path / "state")
+    (root / "private" / "holiday").mkdir(parents=True)
+    (root / "private" / "holiday" / "beach.mp4").write_bytes(b"x")
+    service = films.FilmService(str(root), "ghost", 50, tmp_path / "state", initial_folder="Season 1")
+    monkeypatch.setattr(films, "_can_map", lambda user: False)
     monkeypatch.setattr(films, "_service", service)
     monkeypatch.setattr(films, "_allowed", lambda context, user: user == USER)
     monkeypatch.setattr("bot.handlers.media_studio._allowed", lambda context, user: user == USER)
@@ -148,3 +151,64 @@ def test_logged_out_user_costs_nothing(env, monkeypatch):
         raise AssertionError("must not run")
     run_queue(env, monkeypatch, outcome)
     assert not env.service.queue.snapshot()
+
+
+def test_users_see_only_mapped_folders(env):
+    asyncio.run(films.films_command(update("/filmy"), env.context))
+    buttons = [b.text for row in env.bot.send_message.call_args.kwargs["reply_markup"].inline_keyboard
+               for b in row]
+    assert buttons == ["📁 Season 1"]
+    for query in ("/filmy beach", r"/filmy ghost\private\holiday"):
+        asyncio.run(films.films_command(update(query), env.context))
+        assert "beach" not in env.bot.send_message.call_args.kwargs["text"]
+    click(env, "flm_f_" + env.service.token("private/holiday/beach.mp4"))
+    assert "nie jest dodany" in env.bot.send_message.call_args.kwargs["text"]
+
+
+@pytest.mark.parametrize("action", ["map", "mapgo", "unmapgo"])
+def test_mapping_is_for_the_admin_only(env, action):
+    click(env, f"flm_{action}_{env.service.token('private')}")
+    assert "tylko administrator" in env.bot.send_message.call_args.kwargs["text"]
+    assert env.service.folders() == ["Season 1"]
+
+
+def test_admin_adds_and_removes_folder(env, monkeypatch):
+    monkeypatch.setattr(films, "_can_map", lambda user: True)
+    _, buttons = shown(click(env, f"flm_map_{env.service.token('')}_0"))
+    assert [b.text for b in buttons][:2] == ["📁 private", "✔ Season 1"]
+    text, buttons = shown(click(env, f"flm_map_{env.service.token('private/holiday')}_0"))
+    assert "wszyscy użytkownicy" in text and buttons[0].text == "✅ Dodaj ten folder"
+    click(env, buttons[0].callback_data)
+    assert env.service.library.search("beach") == ["private/holiday/beach.mp4"]
+    assert env.service.library.parent("private/holiday") == ""
+    again = films.FilmService(str(env.service.library.root), "", 50, env.service.root, "Season 1")
+    assert again.folders() == ["Season 1", "private/holiday"]
+    click(env, "flm_unmapgo_" + env.service.token("Season 1"))
+    again = films.FilmService(str(env.service.library.root), "", 50, env.service.root, "Season 1")
+    assert again.folders() == ["private/holiday"]  # the initial folder does not come back
+
+
+def test_admin_pastes_unmapped_path_and_cannot_map_whole_disk(env, monkeypatch):
+    monkeypatch.setattr(films, "_can_map", lambda user: True)
+    asyncio.run(films.handle_film_path(update(r"ghost\private\holiday\beach.mp4"), env.context))
+    call = env.bot.send_message.call_args.kwargs
+    assert "private/holiday" in call["text"]
+    assert call["reply_markup"].inline_keyboard[0][0].text == "✅ Dodaj ten folder"
+    click(env, "flm_mapgo_" + env.service.token(""))
+    assert env.service.folders() == ["Season 1"]
+
+
+def test_mapping_needs_a_configured_admin(monkeypatch):
+    values = {"ADMIN_CHAT_ID": ""}
+    monkeypatch.setattr(films, "get_runtime_value", lambda key, default=None: values.get(key, default))
+    monkeypatch.setattr(films, "_is_admin", lambda user: True)
+    assert not films._can_map(USER)
+    values["ADMIN_CHAT_ID"] = "7"
+    assert films._can_map(USER)
+
+
+def test_parent_folder_replaces_its_mapped_subfolders(tmp_path):
+    folders = MappedFolders(tmp_path / "folders.json", ["a/b"])
+    assert not folders.add("a/b/c") and folders.add("a") and folders() == ["a"]
+    (tmp_path / "folders.json").write_text("{broken")
+    assert MappedFolders(tmp_path / "folders.json", ["a/b"])() == []

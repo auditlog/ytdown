@@ -20,6 +20,7 @@ from pathlib import Path
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup
 
 from bot.config import get_runtime_value
+from bot.handlers.command_access import _is_admin
 from bot.handlers.media_studio import _allowed, _args, _auth
 from bot.jobs import JobDescriptor, job_registry
 from bot.security_throttling import RATE_LIMIT_MESSAGE, check_rate_limit
@@ -28,7 +29,7 @@ from bot.subtitles.errors import BudgetExceeded, SubtitleCancelled, SubtitleErro
 from bot.subtitles.library import Library, polish_sidecar, source_sidecar
 from bot.subtitles.pipeline import SPEECH_PRICE, FilmJob, estimate_cost
 from bot.subtitles.storage import (
-    DEFAULT_ROOT, FilmQueue, FilmState, Ledger, QueuedFilm, purge_old_states,
+    DEFAULT_ROOT, FilmQueue, FilmState, Ledger, MappedFolders, QueuedFilm, purge_old_states,
 )
 from bot.subtitles.sync import SAMPLE
 from bot.transcription_providers import get_api_key
@@ -42,9 +43,13 @@ _QUALITY = re.compile(r"[ .\[(]*(?:Blu-?ray|WEB-?DL|WEB-?Rip|HDTV|BDRip|DVDRip|2
 
 
 class FilmService:
-    def __init__(self, films_dir: str, share_name: str, limit: float, root: Path = DEFAULT_ROOT):
+    def __init__(self, films_dir: str, share_name: str, limit: float, root: Path = DEFAULT_ROOT,
+                 initial_folder: str = ""):
         self.root = Path(root)
-        self.library = Library(films_dir, share_name)
+        self.folders = MappedFolders(self.root / "folders.json", [initial_folder] if initial_folder else [])
+        self.library = Library(films_dir, share_name, self.folders)
+        # The whole share, for an admin choosing folders to map.
+        self.disk = Library(films_dir, share_name)
         self.ledger = Ledger(self.root / "ledger.json", limit)
         self.queue = FilmQueue(self.root / "queue.json")
         self.shutdown = threading.Event()
@@ -87,8 +92,15 @@ def get_service() -> FilmService:
             limit = float(get_runtime_value("SUBTITLES_MONTHLY_LIMIT_USD", DEFAULT_LIMIT))
         except (TypeError, ValueError):
             limit = DEFAULT_LIMIT
-        _service = FilmService(films_dir, get_runtime_value("SUBTITLES_SHARE_NAME", ""), limit)
+        _service = FilmService(films_dir, get_runtime_value("SUBTITLES_SHARE_NAME", ""), limit,
+                               initial_folder=get_runtime_value("SUBTITLES_INITIAL_FOLDER", ""))
     return _service
+
+
+def _can_map(user_id: int) -> bool:
+    # _is_admin treats everyone as an admin while ADMIN_CHAT_ID is unset. That is
+    # too generous here: the share can hold its owner's private files.
+    return bool(get_runtime_value("ADMIN_CHAT_ID", "")) and _is_admin(user_id)
 
 
 def _money(value: float) -> str:
@@ -144,17 +156,22 @@ async def _show_folder(update, context, service, relative="", page=0):
         turn.append(InlineKeyboardButton("Następne ▶", callback_data=f"flm_d_{here}_{page + 1}"))
     if turn:
         rows.append(turn)
-    if entries:
+    top = relative in ("", ".")
+    if entries and not top:
         rows.append(_button("Napisy do całego folderu", "flm_all_" + here))
-    if relative not in ("", "."):
-        parent = Path(relative).parent.as_posix()
-        rows.append(_button("⬆ Folder wyżej", f"flm_d_{service.token('' if parent == '.' else parent)}_0"))
+    if not top:
+        rows.append(_button("⬆ Folder wyżej", f"flm_d_{service.token(service.library.parent(relative))}_0"))
+    elif _can_map(update.effective_user.id):
+        rows.append(_button("➕ Dodaj folder z dysku", f"flm_map_{service.token('')}_0"))
+        if entries:
+            rows.append(_button("➖ Usuń folder z listy", "flm_unmap"))
     waiting = len(service.queue.snapshot())
     text = f"📂 {Path(relative).name if relative not in ('', '.') else 'Filmy na dysku'}"
     text += f"\nStrona {page + 1} z {pages}" if pages > 1 else ""
-    text += "" if entries else "\nNie ma tu filmów."
+    if not entries:
+        text += "\nNie dodano jeszcze żadnego folderu." if top else "\nNie ma tu filmów."
     text += f"\nW kolejce do napisów: {waiting}" if waiting else ""
-    if relative in ("", "."):
+    if top and entries:
         text += "\n\nWybierz film albo wyszukaj: /filmy tytuł"
     await _show(update, context, text, rows)
 
@@ -209,12 +226,12 @@ async def _show_film(update, context, service, relative):
         f"ok. {_money(max(high, 0.01))} USD" if low == high else _range(low, high))
     if facts["polish"]:
         cost += " za samo sprawdzenie"
-    parent = Path(relative).parent.as_posix()
+    parent = service.library.parent(relative)
     await _show(
         update, context,
         f"🎬 {Path(relative).stem}\nDługość: {_length(facts['duration'])}\n\n{source}\nKoszt: {cost}",
         [_button(action, "flm_go_" + service.token(relative)),
-         _button("⬅ Wróć do folderu", f"flm_d_{service.token('' if parent == '.' else parent)}_0")],
+         _button("⬅ Wróć do folderu", f"flm_d_{service.token(parent)}_0")],
     )
 
 
@@ -270,6 +287,65 @@ async def _show_folder_plan(update, context, service, relative):
     )
 
 
+async def _show_disk(update, context, service, relative="", page=0):
+    """Admin only: browse the whole share to choose a folder for the /filmy list."""
+
+    listing = await asyncio.to_thread(service.disk.list, relative)
+    pages = max(1, -(-len(listing.folders) // PAGE))
+    page = min(max(page, 0), pages - 1)
+    here, rows = service.token(relative), []
+    mapped = service.folders()
+    visible = any(relative == f or relative.startswith(f + "/") for f in mapped)
+    if relative and not visible:
+        rows.append(_button("✅ Dodaj ten folder", "flm_mapgo_" + here))
+    rows += [_button(("✔ " if folder in mapped else "📁 ") + Path(folder).name,
+                     f"flm_map_{service.token(folder)}_0")
+             for folder in listing.folders[page * PAGE:(page + 1) * PAGE]]
+    turn = []
+    if page:
+        turn.append(InlineKeyboardButton("◀ Poprzednie", callback_data=f"flm_map_{here}_{page - 1}"))
+    if page + 1 < pages:
+        turn.append(InlineKeyboardButton("Następne ▶", callback_data=f"flm_map_{here}_{page + 1}"))
+    if turn:
+        rows.append(turn)
+    if relative:
+        rows.append(_button("⬆ Folder wyżej", f"flm_map_{service.token(service.disk.parent(relative))}_0"))
+    rows.append(_button("⬅ Wróć do listy filmów", f"flm_d_{service.token('')}_0"))
+    text = f"📂 {relative or 'Cały dysk'}" + (f"\nStrona {page + 1} z {pages}" if pages > 1 else "")
+    if not relative:
+        text += "\n\nWejdź do folderu, który chcesz dodać do /filmy."
+    elif visible:
+        text += "\n\nTen folder jest już na liście /filmy."
+    else:
+        text += (f"\nFilmy bezpośrednio w tym folderze: {len(listing.films)}\n\n"
+                 "Po dodaniu filmy z tego folderu i jego podfolderów zobaczą wszyscy użytkownicy bota.")
+    await _show(update, context, text, rows)
+
+
+async def _show_unmap(update, context, service):
+    rows = [_button("➖ " + folder, "flm_unmapgo_" + service.token(folder)) for folder in service.folders()]
+    rows.append(_button("⬅ Wróć", f"flm_d_{service.token('')}_0"))
+    await _show(update, context, "Który folder usunąć z listy /filmy?\nPliki na dysku zostaną.", rows)
+
+
+async def _handle_mapping(update, context, service, action, relative, page):
+    if not _can_map(update.effective_user.id):
+        raise SubtitleError("Foldery może dodawać i usuwać tylko administrator bota.")
+    if action == "map":
+        await _show_disk(update, context, service, relative, page)
+    elif action == "unmap":
+        await _show_unmap(update, context, service)
+    elif action == "unmapgo":
+        await asyncio.to_thread(service.folders.remove, relative)
+        await _show_folder(update, context, service)
+    else:
+        path = await asyncio.to_thread(service.disk.resolve, relative)
+        if not relative or not path.is_dir():
+            raise SubtitleError("Wybierz konkretny folder, nie cały dysk.")
+        await asyncio.to_thread(service.folders.add, relative)
+        await _show_folder(update, context, service, relative)
+
+
 async def _enqueue(update, context, service, films):
     if not check_rate_limit(update.effective_user.id):
         await context.bot.send_message(chat_id=update.effective_chat.id, text=RATE_LIMIT_MESSAGE)
@@ -311,6 +387,13 @@ async def _open(update, context, service, query):
         await show(update, context, service, relative)
         return
     if "\\" in query:
+        if _can_map(update.effective_user.id):
+            hidden = await asyncio.to_thread(service.disk.parse_path, query)
+            if hidden and hidden != ".":
+                if not await asyncio.to_thread(lambda: service.disk.resolve(hidden).is_dir()):
+                    hidden = service.disk.parent(hidden)
+                await _show_disk(update, context, service, hidden)
+                return
         raise SubtitleError("Nie widzę takiej ścieżki. Mam dostęp tylko do folderów z listy /filmy.")
     found = await asyncio.to_thread(service.library.search, query)
     if not found:
@@ -345,11 +428,16 @@ async def handle_film_callback(update, context, data):
             await context.bot.send_message(
                 chat_id=update.effective_chat.id, text=f"Usunięto z kolejki: {removed}.")
             return
-        match = re.fullmatch(r"flm_(d|f|go|all|allgo)_([a-f0-9]{16})(?:_(\d{1,4}))?", data)
+        if data == "flm_unmap":
+            await _handle_mapping(update, context, service, "unmap", "", 0)
+            return
+        match = re.fullmatch(r"flm_(d|f|go|all|allgo|map|mapgo|unmapgo)_([a-f0-9]{16})(?:_(\d{1,4}))?", data)
         if not match:
             raise SubtitleError("Nieznany przycisk. Użyj /filmy.")
         action, relative = match[1], service.path(match[2])
-        if action == "d":
+        if "map" in action:
+            await _handle_mapping(update, context, service, action, relative, int(match[3] or 0))
+        elif action == "d":
             await _show_folder(update, context, service, relative, int(match[3] or 0))
         elif action == "f":
             await _show_film(update, context, service, relative)

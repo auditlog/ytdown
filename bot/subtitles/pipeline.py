@@ -186,9 +186,9 @@ class FilmJob:
         folder = self.film.parent
         if re.match(r"(?:season|sezon|series|s)\s*\d+$", folder.name, re.IGNORECASE):
             folder = folder.parent
-        root = self.library.root.resolve()
-        # Films lying loose in the root are unrelated to each other.
-        name = self.relative if folder == root and folder == self.film.parent else str(folder)
+        # Files without an episode number are separate films, even in one folder.
+        episode = re.search(r"S\d{1,2}[ ._-]?E\d{1,3}|\b\d{1,2}x\d{2}\b", self.film.stem, re.IGNORECASE)
+        name = str(folder) if episode or folder != self.film.parent else self.relative
         path = self.storage_root / "people" / (hashlib.sha256(name.encode()).hexdigest()[:24] + ".json")
         people = People(read_json(path, []), lambda entries: write_json(path, entries))
         return Translator(api_key=self.api_key, ledger=self.ledger, people=people,

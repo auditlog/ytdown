@@ -85,9 +85,13 @@ Measured cost of a 21-minute episode: about $0.27 for translation plus $0.07 for
 
 | Setting | Meaning |
 |---|---|
-| `SUBTITLES_FILMS_DIR` | Mounted folder with films; empty turns the feature off. Every bot user can browse it. |
-| `SUBTITLES_SHARE_NAME` | Name of that folder on the share, used to recognize pasted paths. |
+| `SUBTITLES_FILMS_DIR` | Mounted share; empty turns the feature off. |
+| `SUBTITLES_INITIAL_FOLDER` | First folder on the `/filmy` list, relative to the share. |
+| `SUBTITLES_SHARE_NAME` | Name of the mounted folder, used to recognize pasted paths. |
 | `SUBTITLES_MONTHLY_LIMIT_USD` | Spending limit shared by all users, 50 by default. |
+
+Bot users see only mapped folders. The admin (`ADMIN_CHAT_ID`, which must be set for this) adds and removes
+them with buttons in `/filmy`, or by pasting the Windows path of a folder that is not on the list yet.
 
 State is kept in `subtitle_jobs/` (spending ledger, queue, unfinished films, characters per series).
 Image-based subtitles (PGS, VobSub) are not read.

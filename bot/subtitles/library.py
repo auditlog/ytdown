@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import itertools
 import os
 import re
 import time
@@ -35,11 +36,16 @@ class Listing:
 
 
 class Library:
-    """All paths handed out are relative to ``root`` and cannot leave it."""
+    """All paths handed out are relative to ``root`` and cannot leave it.
 
-    def __init__(self, root: str | Path, share_name: str = ""):
+    With ``folders`` (a callable returning relative paths) only those folders
+    are visible: the share may also hold private files.
+    """
+
+    def __init__(self, root: str | Path, share_name: str = "", folders=None):
         self.root = Path(root)
         self.share_name = share_name
+        self.folders = folders
 
     def resolve(self, relative: str) -> Path:
         try:
@@ -53,7 +59,21 @@ class Library:
             raise SubtitleError(UNAVAILABLE) from None
         if path != root and root not in path.parents:
             raise SubtitleError("Ta ścieżka jest poza folderem z filmami.")
+        if self.folders is not None and path != root and not self._is_mapped(path, root):
+            raise SubtitleError("Ten folder nie jest dodany do listy /filmy.")
         return path
+
+    def _is_mapped(self, path: Path, root: Path) -> bool:
+        return any(path == root / folder or root / folder in path.parents
+                   for folder in self.folders())
+
+    def parent(self, relative: str) -> str:
+        """Folder above, or "" (the list of mapped folders) at the top."""
+
+        above = Path(relative).parent.as_posix()
+        if above == "." or (self.folders is not None and relative in self.folders()):
+            return ""
+        return above
 
     def relative(self, path: Path) -> str:
         return path.relative_to(self.root.resolve()).as_posix()
@@ -74,6 +94,8 @@ class Library:
 
     def list(self, relative: str = "") -> Listing:
         directory = self.resolve(relative)
+        if self.folders is not None and relative in ("", "."):
+            return Listing(sorted(self.folders(), key=natural_key), [])
         folders, films = [], []
         try:
             with os.scandir(directory) as entries:
@@ -96,10 +118,20 @@ class Library:
         )
 
     def _walk(self, relative: str, limit: int, accept) -> list[str]:
-        start = self.resolve(relative)
+        if self.folders is not None and relative in ("", "."):
+            starts = []
+            for folder in sorted(self.folders(), key=natural_key):
+                try:
+                    starts.append(self.resolve(folder))
+                except SubtitleError:
+                    continue  # renamed or deleted on the disk since it was mapped
+            if not starts:
+                self.resolve("")  # reports an unavailable disk
+        else:
+            starts = [self.resolve(relative)]
         deadline = time.monotonic() + SEARCH_SECONDS
         found = []
-        for directory, folders, files in os.walk(start):
+        for directory, folders, files in itertools.chain.from_iterable(map(os.walk, starts)):
             folders[:] = sorted((f for f in folders if not self._is_hidden(f)), key=natural_key)
             for name in sorted(files, key=natural_key):
                 path = Path(directory) / name
@@ -141,7 +173,7 @@ class Library:
             try:
                 if candidate.exists():
                     return self.relative(self.resolve("/".join(parts[skip:])))
-            except (OSError, ValueError):
+            except (OSError, ValueError, SubtitleError):
                 continue
         return None
 

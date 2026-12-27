@@ -153,6 +153,39 @@ class FilmQueue:
             return list(self._items)
 
 
+class MappedFolders:
+    """Folders of the share that bot users may see, relative to its root."""
+
+    def __init__(self, path: Path, initial: list[str] = ()):
+        self.path = path
+        self._lock = threading.Lock()
+        saved = read_json(path, None)
+        if path.exists() and not isinstance(saved, list):
+            saved = []  # a damaged list must not reopen folders removed earlier
+        self._folders = list(initial) if saved is None else [f for f in saved if isinstance(f, str)]
+
+    def __call__(self) -> list[str]:
+        with self._lock:
+            return list(self._folders)
+
+    def add(self, folder: str) -> bool:
+        """Map a folder; False when it is visible already. It replaces its subfolders."""
+
+        with self._lock:
+            if any(folder == f or folder.startswith(f + "/") for f in self._folders):
+                return False
+            folders = [f for f in self._folders if not f.startswith(folder + "/")] + [folder]
+            write_json(self.path, folders)
+            self._folders = folders
+            return True
+
+    def remove(self, folder: str) -> None:
+        with self._lock:
+            folders = [f for f in self._folders if f != folder]
+            write_json(self.path, folders)
+            self._folders = folders
+
+
 class FilmState:
     """Paid results of one film, kept until its subtitles are complete.
 

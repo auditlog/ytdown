@@ -34,9 +34,11 @@ DEFAULT_CONFIG = {
     "MEDIA_VISION_MODEL": "anthropic/claude-haiku-4.5",
     "PIN_CODE": "12345678",
     "ADMIN_CHAT_ID": "",
-    # Mounted folder with films for /filmy; empty turns the feature off.
+    # Mounted share for /filmy; empty turns the feature off. Users see only the
+    # folders an admin maps in the bot, at first SUBTITLES_INITIAL_FOLDER.
     "SUBTITLES_FILMS_DIR": "",
     # Name of that folder on the share, so pasted Windows paths are recognized.
+    "SUBTITLES_INITIAL_FOLDER": "",
     "SUBTITLES_SHARE_NAME": "",
     "SUBTITLES_MONTHLY_LIMIT_USD": "50",
     "ARTICLE_MEDIUM_COOKIES_FILE": "",
@@ -171,6 +173,7 @@ def load_config(
         "PIN_CODE": environment.get("PIN_CODE"),
         "ADMIN_CHAT_ID": environment.get("ADMIN_CHAT_ID"),
         "SUBTITLES_FILMS_DIR": environment.get("SUBTITLES_FILMS_DIR"),
+        "SUBTITLES_INITIAL_FOLDER": environment.get("SUBTITLES_INITIAL_FOLDER"),
         "SUBTITLES_SHARE_NAME": environment.get("SUBTITLES_SHARE_NAME"),
         "SUBTITLES_MONTHLY_LIMIT_USD": environment.get("SUBTITLES_MONTHLY_LIMIT_USD"),
         "ARTICLE_MEDIUM_COOKIES_FILE": environment.get("ARTICLE_MEDIUM_COOKIES_FILE"),
