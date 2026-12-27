@@ -67,6 +67,31 @@ their partial output; completed results expire after 24 hours. The rpi5a service
 allows one active MCP job. Standard Telegram downloads use separate temporary
 folders, retaining files only when handed to the pending archive workflow.
 
+## Polish subtitles for films on a network share
+
+`/filmy` browses a mounted folder and creates a Polish `.srt` next to a film. Pasting a Windows
+path (`share\...`) works too. A whole folder can be queued; films run one at a time and the
+queue survives a restart.
+
+1. A Polish subtitle file next to the film is checked against the speech (three samples of about
+   three minutes). It is kept, saved as a time-corrected copy, or replaced by new subtitles in
+   `Film.pl.srt`. An existing file is never overwritten.
+2. An embedded Polish text track is saved to a file.
+3. An English file (checked the same way) or embedded English text track is translated.
+4. Otherwise ElevenLabs Scribe v3 transcribes the audio, read directly from the share.
+
+Claude Sonnet 5.6 translates. The file grows from the beginning while the film is processed.
+Measured cost of a 21-minute episode: about $0.27 for translation plus $0.07 for speech.
+
+| Setting | Meaning |
+|---|---|
+| `SUBTITLES_FILMS_DIR` | Mounted folder with films; empty turns the feature off. Every bot user can browse it. |
+| `SUBTITLES_SHARE_NAME` | Name of that folder on the share, used to recognize pasted paths. |
+| `SUBTITLES_MONTHLY_LIMIT_USD` | Spending limit shared by all users, 50 by default. |
+
+State is kept in `subtitle_jobs/` (spending ledger, queue, unfinished films, characters per series).
+Image-based subtitles (PGS, VobSub) are not read.
+
 ## Media studio (Telegram)
 
 The studio adds topic-based audio montages, visual analysis, captioned portrait
@@ -222,7 +247,7 @@ pip install instaloader
 
 ```bash
 # Klonuj repozytorium
-git clone https://github.com/auditlog/ytdown.git
+git clone https://github.com/share/ytdown.git
 cd ytdown
 
 # Zainstaluj Poetry (jeśli nie masz)
@@ -245,7 +270,7 @@ Poetry instaluje zależności z `pyproject.toml`. Biblioteki opcjonalne, takie j
 
 ```bash
 # Klonuj repozytorium
-git clone https://github.com/auditlog/ytdown.git
+git clone https://github.com/share/ytdown.git
 cd ytdown
 
 # Utwórz środowisko wirtualne

@@ -15,7 +15,7 @@ from bot.runtime import AppRuntime
 from bot.session_store import SecurityStore, SessionStore
 
 
-USER_COMMANDS = ["studio", "materialy", "zapisz", "montaz", "analizuj", "klipy", "radar",
+USER_COMMANDS = ["studio", "materialy", "zapisz", "montaz", "analizuj", "klipy", "radar", "filmy",
                  "start", "help", "stop", "history", "logout"]
 ADMIN_ONLY_COMMANDS = ["status", "cleanup", "users", "spotify_login", "spotify_logout"]
 
@@ -185,6 +185,7 @@ def test_main_starts_bot_in_non_cli_mode(monkeypatch):
     # Avoid Telegram-specific filter operations in handler registration
     filters = SimpleNamespace(
         TEXT=DummyFilter(),
+        Regex=lambda *_: DummyFilter(),
         COMMAND=DummyFilter(),
         VOICE=DummyFilter(),
         AUDIO=DummyFilter(),

@@ -241,6 +241,7 @@ HELP_TEXT = (
     "Odcinki, utwory, albumy i playlisty — przy albumach zaznacz utwory i pobierz je "
     "pojedynczo albo w paczkach 7z.\n\n"
     "Komendy\n"
+    "/filmy — polskie napisy do filmów z dysku sieciowego\n"
     "/stop — zatrzymaj trwające pobieranie lub przetwarzanie\n"
     "/history — historia pobrań\n"
     "/logout — wyloguj się"

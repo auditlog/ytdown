@@ -69,6 +69,7 @@ class TranscribedPart:
     text: str
     turns: tuple[SpeakerTurn, ...]
     words: tuple[TimedWord, ...] = ()
+    language: str | None = None
 
 
 @dataclass(frozen=True)
@@ -77,6 +78,8 @@ class ChatReply:
 
     text: str
     finish_reason: str | None
+    # USD as reported by OpenRouter; None when the reply carries no cost.
+    cost: float | None = None
 
 
 def get_api_key(*, config_getter=get_runtime_value):
@@ -177,10 +180,15 @@ def transcribe_audio(
     api_key,
     language=None,
     *,
+    model=TRANSCRIPTION_MODEL,
+    allow_empty=False,
     requests_module=requests,
     sleep_fn=time.sleep,
 ) -> TranscribedPart | None:
-    """Transcribe one audio file with Scribe v2 through OpenRouter.
+    """Transcribe one audio file with Scribe through OpenRouter.
+
+    ``allow_empty`` returns an empty part instead of None when the request
+    worked but the audio holds no speech, e.g. film music.
 
     Rate limits, server errors and network failures are retried with backoff;
     other errors (e.g. a rejected API key) fail at once. Returns None on failure.
@@ -210,7 +218,7 @@ def transcribe_audio(
     if not filename.lower().endswith(".mp3"):
         filename = filename.rsplit(".", 1)[0] + ".mp3"
     data = {
-        "model": TRANSCRIPTION_MODEL,
+        "model": model,
         "response_format": "verbose_json",
         "timestamp_granularities[]": "word",
         # Multipart carries the provider options as a JSON string; verified
@@ -247,7 +255,7 @@ def transcribe_audio(
     text = clean_transcript_text(str(payload.get("text") or ""))
     if not text:
         logging.warning("API returned empty transcription")
-        return None
+        return TranscribedPart(text="", turns=()) if allow_empty else None
     logging.debug("Transcription received: %s characters", len(text))
     words = []
     for item in payload.get("words") or []:
@@ -260,7 +268,8 @@ def transcribe_audio(
                 words.append(word)
         except (KeyError, TypeError, ValueError):
             continue
-    return TranscribedPart(text=text, turns=_build_turns(payload.get("words")), words=tuple(words))
+    return TranscribedPart(text=text, turns=_build_turns(payload.get("words")), words=tuple(words),
+                           language=payload.get("language") if isinstance(payload.get("language"), str) else None)
 
 
 def chat_completion(
@@ -299,7 +308,8 @@ def chat_completion(
         return None
 
     try:
-        choice = response.json()["choices"][0]
+        payload = response.json()
+        choice = payload["choices"][0]
         content = choice["message"].get("content")
     except (ValueError, KeyError, IndexError, TypeError, AttributeError):
         logging.error("%s returned an unexpected body: %s", purpose, response.text[:500])
@@ -308,7 +318,11 @@ def chat_completion(
     if not text:
         logging.warning("%s returned an empty reply", purpose)
         return None
-    return ChatReply(text=text, finish_reason=choice.get("finish_reason"))
+    usage = payload.get("usage")
+    cost = usage.get("cost") if isinstance(usage, dict) else None
+    if isinstance(cost, bool) or not isinstance(cost, (int, float)):
+        cost = None
+    return ChatReply(text=text, finish_reason=choice.get("finish_reason"), cost=cost)
 
 
 def generate_summary(

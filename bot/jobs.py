@@ -30,6 +30,7 @@ JobKind = Literal[
     "trim",
     "media",
     "article",
+    "subtitles",
 ]
 
 
