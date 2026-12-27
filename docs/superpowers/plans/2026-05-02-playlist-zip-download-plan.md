@@ -2,7 +2,7 @@
 
 > **Dla agentic worker:** WYMAGANY SUB-SKILL — `superpowers:subagent-driven-development` (rekomendowany) lub `superpowers:executing-plans`. Kroki używają składni checkbox `- [ ]`.
 
-**Cel:** Dodać do bota Telegram (`/mnt/c/code/ytdown`) tryb pobrania całej playlisty YouTube / pojedynczego dużego pliku jako multi-volume archiwum 7z, mieszczące się w limicie wysyłki Telegrama (1900 MB z MTProto, 49 MB bez).
+**Cel:** Dodać do bota Telegram (`<repo>`) tryb pobrania całej playlisty YouTube / pojedynczego dużego pliku jako multi-volume archiwum 7z, mieszczące się w limicie wysyłki Telegrama (1900 MB z MTProto, 49 MB bez).
 
 **Architektura:** Niskopoziomowy wrapper na `7z` CLI (`bot/archive.py`) odseparowany od warstwy Telegrama. Serwis orkiestracji (`bot/services/archive_service.py`) łączy pobieranie, pakowanie, wysyłkę wolumenów i obsługę retry/purge. UI: dodatkowe przyciski „… jako 7z" w menu playlisty + fallback `[Wyślij jako 7z] [Anuluj]` dla pojedynczych plików > limit.
 
@@ -73,7 +73,7 @@ def test_playlist_archive_retention_defined():
 - [ ] **Step 1.2: Uruchomić test — oczekiwany FAIL (`AttributeError`)**
 
 ```bash
-source /home/pi/venv/bin/activate
+source /home/user/venv/bin/activate
 pytest tests/test_security_unit.py::test_archive_volume_size_constants_defined -v
 ```
 
@@ -3088,8 +3088,8 @@ Ten task nie ma testów automatycznych — to lista kontrolna ręczna do wykonan
 - [ ] **Step 15.1: Środowisko**
 
 ```bash
-source /home/pi/venv/bin/activate
-cd /mnt/c/code/ytdown
+source /home/user/venv/bin/activate
+cd <repo>
 python main.py
 ```
 

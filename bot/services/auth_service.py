@@ -133,7 +133,7 @@ def store_pending_action(user_data: dict[str, Any], *, kind: str, payload: Any) 
 def consume_pending_action(user_data: dict[str, Any]) -> PendingAction | None:
     """Pop and return the next deferred action in stable priority order."""
 
-    for kind in ("url", "audio", "video"):
+    for kind in ("url", "audio", "video", "article_html"):
         key = f"pending_{kind}"
         if key in user_data:
             payload = user_data.pop(key)

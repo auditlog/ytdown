@@ -29,6 +29,8 @@ JobKind = Literal[
     "archive_send",
     "trim",
     "media",
+    "article",
+    "subtitles",
 ]
 
 

@@ -11,7 +11,7 @@ exited, so it kept showing the server as unavailable until the app restarted.
 
 Standard library only, so it runs with the system python3 in WSL without a
 virtualenv and starts fast. See also: bot/mcp/bridge.py (SDK bridge used on the
-Pi behind SSH), docs/mcp-rpi5a.md.
+Pi behind SSH), docs/mcp-remote.md.
 """
 
 from __future__ import annotations

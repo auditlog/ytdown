@@ -3797,7 +3797,7 @@ git add README.md
 git commit -m "Document audio trimming"
 ```
 
-- [ ] **Step 5: Lista E2E do wykonania po wdrożeniu na rpi5a** (wymaga zgody użytkownika na push i deploy — nie wykonywać samodzielnie). Przekaż użytkownikowi listę ze specyfikacji, sekcja 7.3:
+- [ ] **Step 5: Lista E2E do wykonania po wdrożeniu na serwerze produkcyjnym** (wymaga zgody użytkownika na push i deploy — nie wykonywać samodzielnie). Przekaż użytkownikowi listę ze specyfikacji, sekcja 7.3:
 
 1. YouTube → Audio (MP3) → ✂️ Przytnij → `0:10-0:20, 1:00-` → dwa pliki, długości się zgadzają.
 2. Podcast Spotify (iTunes) → ✂️ Pobierz i przytnij → pełny plik **nie** przychodzi, prompt z długością → `-2:00` → jeden plik.

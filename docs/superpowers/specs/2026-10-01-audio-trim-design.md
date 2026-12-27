@@ -395,7 +395,7 @@ oczekujących wejść.
 - `cleanup`: `purge_expired_sources` wywoływane w cyklu sprzątania.
 - `mtproto`: `buttons` przekazywane do pyrogram.
 
-### 7.3 Ręczna lista E2E (rpi5a)
+### 7.3 Ręczna lista E2E (serwer produkcyjny)
 
 1. YouTube → Audio (MP3) → ✂️ Przytnij → `0:10-0:20, 1:00-` → dwa pliki,
    długości się zgadzają.

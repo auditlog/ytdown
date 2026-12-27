@@ -1,21 +1,25 @@
-# Private MCP on rpi5a
+# Private remote MCP
 
-The MCP server runs on `rpi5a` next to the Telegram bot. Clients use SSH or private
+The MCP server runs on the host next to the Telegram bot. Clients use SSH or private
 Tailscale HTTPS to reach it. A Windows/WSL machine only runs the SSH client; it
 does not need a local ytdown server or its own copy of the API keys.
 
+Host names, user names and paths below are placeholders. Keep the real ones out of
+this repository: the unit reads `YTDOWN_MCP_ALLOWED_HOST` (for example
+`pi.example.ts.net:9443`) from `mcp.env`, next to the token.
+
 ## Deployment layout
 
-| Component | Location on rpi5a |
+| Component | Location on the host |
 | --- | --- |
-| Existing Telegram bot | `/home/pi/ytdown`, system unit `ytdown.service` |
-| MCP code and separate virtual environment | `/home/pi/ytdown-mcp` |
-| MCP system service | `/etc/systemd/system/ytdown-mcp.service`, runs as `pi` |
-| MCP bearer token | `/home/pi/.config/ytdown/mcp.env`, mode `600` |
-| SSH/stdio bridge launcher | `/home/pi/.config/ytdown/mcp-stdio` |
-| MCP jobs and artifacts | `/home/pi/.local/state/ytdown/mcp` |
+| Existing Telegram bot | `/home/user/ytdown`, system unit `ytdown.service` |
+| MCP code and separate virtual environment | `/home/user/ytdown-mcp` |
+| MCP system service | `/etc/systemd/system/ytdown-mcp.service`, runs as an unprivileged user |
+| MCP bearer token | `/home/user/.config/ytdown/mcp.env`, mode `600` |
+| SSH/stdio bridge launcher | `/home/user/.config/ytdown/mcp-stdio` |
+| MCP jobs and artifacts | `/home/user/.local/state/ytdown/mcp` |
 | Local HTTP backend | `http://127.0.0.1:8092/mcp` |
-| Private HTTPS endpoint | `https://rpi5a.tail3e20a0.ts.net:9443/mcp` |
+| Private HTTPS endpoint | `https://pi.example.ts.net:9443/mcp` |
 
 The MCP tree contains a snapshot of the bot's shared Python services, with the
 MCP adapter added. `.env` and `api_key.md` are local symlinks to the existing bot
@@ -41,7 +45,7 @@ MCP allows up to 10 GiB per media file and 22 GiB temporary storage per job, wit
 a two-hour timeout and a 2 GiB free-space reserve. Files over 1000 MiB are packed
 automatically into 7z parts of at most 1000 MiB. Download every advertised part
 to one folder and extract `.7z.001`; `rozpakowanie.txt` includes instructions.
-The `7z` binary is installed on rpi5a. Completed archives replace their source
+The `7z` binary is installed on the server. Completed archives replace their source
 media; interrupted jobs are cleaned up, including after a service restart.
 
 In Telegram, select **Video — maksymalna rozdzielczość źródła**. This option is
@@ -59,15 +63,14 @@ After upgrading MCP, restart the Claude Desktop client to refresh the tool schem
 
 ## Network boundary
 
-Port 443 on this host already uses Tailscale Funnel for existing status and
-Spotify callback endpoints, and the panel occupies ports 8443 and 8444. MCP uses
+Keep MCP separate from anything the host exposes through Tailscale Funnel. MCP uses
 a separate Serve listener on port 9443.
-The `AllowFunnel` entry for `rpi5a.tail3e20a0.ts.net:9443` must remain absent or
+The `AllowFunnel` entry for `pi.example.ts.net:9443` must remain absent or
 false. Do not add MCP routes to the existing public listener.
 
 ```bash
-ssh rpi5a 'tailscale serve status --json'
-ssh rpi5a 'sudo systemctl status ytdown-mcp.service'
+ssh mcp-host 'tailscale serve status --json'
+ssh mcp-host 'sudo systemctl status ytdown-mcp.service'
 ```
 
 Direct HTTP clients must supply the MCP bearer token over HTTPS. The SSH bridge
@@ -100,7 +103,7 @@ Install in Debian WSL (or any Linux/macOS client with Python 3.10+ on the tailne
 ```bash
 umask 077
 mkdir -p ~/.config/ytdown ~/.local/share/ytdown-mcp
-ssh rpi5a 'grep "^YTDOWN_MCP_TOKEN=" ~/.config/ytdown/mcp.env' > ~/.config/ytdown/mcp.env
+ssh mcp-host 'grep "^YTDOWN_MCP_TOKEN=" ~/.config/ytdown/mcp.env' > ~/.config/ytdown/mcp.env
 install -m 644 bot/mcp/local_bridge.py ~/.local/share/ytdown-mcp/local_bridge.py
 ```
 
@@ -113,9 +116,9 @@ Claude Desktop on Windows:
     "ytdown": {
       "command": "wsl.exe",
       "args": ["--distribution", "Debian", "--exec", "/usr/bin/python3",
-               "/home/pi/.local/share/ytdown-mcp/local_bridge.py",
-               "--url", "https://rpi5a.tail3e20a0.ts.net:9443/mcp",
-               "--token-file", "/home/pi/.config/ytdown/mcp.env"]
+               "/home/user/.local/share/ytdown-mcp/local_bridge.py",
+               "--url", "https://pi.example.ts.net:9443/mcp",
+               "--token-file", "/home/user/.config/ytdown/mcp.env"]
     }
   }
 }
@@ -127,14 +130,14 @@ Claude Desktop writes to `%LOCALAPPDATA%\Claude\Logs\mcp-server-ytdown.log`.
 
 ### Alternative: SSH bridge
 
-For a Linux/macOS client with the existing `rpi5a` SSH configuration:
+For a Linux/macOS client with the existing SSH configuration (`mcp-host` stands for your host alias):
 
 ```json
 {
   "mcpServers": {
     "ytdown": {
       "command": "ssh",
-      "args": ["-T", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes", "rpi5a", "/home/pi/.config/ytdown/mcp-stdio"]
+      "args": ["-T", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes", "mcp-host", "/home/user/.config/ytdown/mcp-stdio"]
     }
   }
 }
@@ -147,7 +150,7 @@ For Claude Desktop on Windows, using the configured SSH identity in Debian WSL:
   "mcpServers": {
     "ytdown": {
       "command": "wsl.exe",
-      "args": ["--distribution", "Debian", "--exec", "ssh", "-T", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes", "rpi5a", "/home/pi/.config/ytdown/mcp-stdio"]
+      "args": ["--distribution", "Debian", "--exec", "ssh", "-T", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes", "mcp-host", "/home/user/.config/ytdown/mcp-stdio"]
     }
   }
 }
@@ -160,8 +163,8 @@ Pi; it is distinct from the Claude cloud Connectors UI.
 
 ## ChatGPT
 
-Use the same `/home/pi/.config/ytdown/mcp-stdio` command as the MCP target for an
-OpenAI Secure MCP Tunnel running on `rpi5a`. This requires the account's tunnel
+Use the same `/home/user/.config/ytdown/mcp-stdio` command as the MCP target for an
+OpenAI Secure MCP Tunnel running on the host. This requires the account's tunnel
 identity, runtime credential and ChatGPT workspace association. The server and
 bridge are prepared; creating the OpenAI-side tunnel is an account setup step.
 See [Secure MCP Tunnel](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels).
@@ -169,15 +172,15 @@ See [Secure MCP Tunnel](https://developers.openai.com/api/docs/guides/secure-mcp
 ## Operations
 
 ```bash
-ssh rpi5a 'sudo systemctl restart ytdown-mcp.service'
-ssh rpi5a 'sudo journalctl -u ytdown-mcp.service -n 50 --no-pager'
+ssh mcp-host 'sudo systemctl restart ytdown-mcp.service'
+ssh mcp-host 'sudo journalctl -u ytdown-mcp.service -n 50 --no-pager'
 ```
 
 To stop MCP and remove only its private listener:
 
 ```bash
-ssh rpi5a 'sudo systemctl disable --now ytdown-mcp.service'
-ssh rpi5a 'sudo tailscale serve --https=9443 off'
+ssh mcp-host 'sudo systemctl disable --now ytdown-mcp.service'
+ssh mcp-host 'sudo tailscale serve --https=9443 off'
 ```
 
 Avoid `tailscale serve reset`: it would also remove unrelated routes on this

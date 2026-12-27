@@ -25,6 +25,7 @@ from bot.config import initialize_runtime
 from bot.cleanup import monitor_disk_space, periodic_cleanup
 from bot.cli import parse_arguments, cli_mode, curses_main
 from bot.runtime import attach_runtime, build_app_runtime, get_config_value_for
+from bot.handlers.articles import handle_html_upload
 from bot.handlers.command_access import (
     start,
     help_command,
@@ -46,6 +47,7 @@ from bot.handlers.inbound_media import (
 from bot.telegram_callbacks import handle_callback
 from bot.telegram_commands import stop_command
 from bot.spotify_oauth import start_spotify_oauth_callback_server
+from bot.handlers.films import films_command, handle_film_path, resume_films, stop_films
 from bot.handlers.media_studio import (
     studio_command, materials_command, save_command, montage_command,
     analyze_command, clips_command, radar_command, run_radar_tick,
@@ -75,6 +77,7 @@ USER_COMMANDS = [
     BotCommand("analizuj", "Przeanalizuj galerię lub obraz z filmu"),
     BotCommand("klipy", "Przygotuj krótkie filmy z napisami"),
     BotCommand("radar", "Obserwuj nowe treści na wybrany temat"),
+    BotCommand("filmy", "Polskie napisy do filmów z dysku"),
     BotCommand("start", "Rozpocznij korzystanie z bota"),
     BotCommand("help", "Pomoc i instrukcje"),
     BotCommand("stop", "Zatrzymaj trwające operacje"),
@@ -152,6 +155,9 @@ def build_application(runtime=None):
     application.job_queue.run_once(lambda context: set_bot_commands(application), when=1)
     application.job_queue.run_repeating(run_radar_tick, interval=4 * 3600, first=60,
                                          name="media-topic-radar")
+    application.job_queue.run_repeating(resume_films, interval=3600, first=10,
+                                         name="film-subtitles")
+    application.post_stop = stop_films
     return application
 
 
@@ -200,7 +206,7 @@ def register_handlers(application) -> None:
     for command, handler in (
         ("studio", studio_command), ("materialy", materials_command), ("zapisz", save_command),
         ("montaz", montage_command), ("analizuj", analyze_command), ("klipy", clips_command),
-        ("radar", radar_command),
+        ("radar", radar_command), ("filmy", films_command),
     ):
         application.add_handler(CommandHandler(command, handler, filters=NEW_MESSAGES))
     application.add_handler(CommandHandler("help", help_command, filters=NEW_MESSAGES))
@@ -213,6 +219,11 @@ def register_handlers(application) -> None:
     application.add_handler(CommandHandler("spotify_login", spotify_login_command, filters=NEW_MESSAGES))
     application.add_handler(CommandHandler("spotify_logout", spotify_logout_command, filters=NEW_MESSAGES))
 
+    html_filter = filters.Document.MimeType("text/html") | filters.Document.FileExtension("html") | filters.Document.FileExtension("htm")
+    application.add_handler(MessageHandler(html_filter & NEW_MESSAGES, handle_html_upload))
+    # Windows paths to films, e.g. \\nas\films\Film.mkv; before the generic text handler.
+    application.add_handler(MessageHandler(
+        filters.Regex(r"^(?:\\\\|[^\\/:\n]+\\)[^\n]+$") & NEW_MESSAGES, handle_film_path))
     # Handler for text messages (including PIN and links)
     application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND & NEW_MESSAGES, handle_youtube_link))
 

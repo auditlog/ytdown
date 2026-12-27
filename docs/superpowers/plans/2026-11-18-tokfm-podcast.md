@@ -10,7 +10,7 @@
 
 Bot dostaje wpis platformy `tokfm` i dwa wzorce w `bot/download_errors.py`. Komunikat o linku do serii powstaje w samej wtyczce i w `download_errors.py`, a nie w `bot/handlers/inbound_media.py`, jak sugerował projekt. Powody: w tym pliku są niezacommitowane zmiany właściciela, a takie rozwiązanie działa w każdym miejscu, które tworzy `YoutubeDL`.
 
-**Tech Stack:** Python 3.12 (lokalnie `.venv`) i 3.13 (rpi5a), yt-dlp 2026.07.04, pytest.
+**Tech Stack:** Python 3.12 (lokalnie `.venv`) i 3.13 (serwer produkcyjny), yt-dlp 2026.07.04, pytest.
 
 **Spec:** `docs/superpowers/specs/2026-11-18-tokfm-podcast-design.md`
 
@@ -22,7 +22,7 @@ Bot dostaje wpis platformy `tokfm` i dwa wzorce w `bot/download_errors.py`. Komu
 - Hasło i cookies nie trafiają do repo, logów, komunikatów bota, wyników poleceń ani do zewnętrznych narzędzi (także jev). Cookies właściciela do testów na żywo: `/tmp/claude-1000/-mnt-c-code-ytdown/21f66977-7ac3-4a2f-810b-870db8592331/scratchpad/tokfm_probe/cookies.txt` (0600). Nigdy nie wyświetlaj jego zawartości.
 - Anty-cel ze specyfikacji: płatnego odcinka nie wolno pobrać bez ważnej sesji. Bez sesji ekstraktor kończy się błędem **przed** zapytaniem `/gets`. Na żywo sprawdzaj wyłącznie odcinek wskazany przez właściciela.
 - W poleceniach `$S` to katalog scratchpadu: `S=/tmp/claude-1000/-mnt-c-code-ytdown/21f66977-7ac3-4a2f-810b-870db8592331/scratchpad`. Pliki tymczasowe tylko tam.
-- Testy lokalnie: `.venv/bin/python -m pytest <ścieżki> -q -p no:cacheprovider`. Przed pełnym przebiegiem: `rm -rf /tmp/pytest-of-pi && df -h /tmp` (mały tmpfs), pełny przebieg z `--maxfail=1000`. Import na `/mnt/c` jest wolny (9p); długi czas testów to nie błąd kodu.
+- Testy lokalnie: `.venv/bin/python -m pytest <ścieżki> -q -p no:cacheprovider`. Przed pełnym przebiegiem: `rm -rf /tmp/pytest-of-$USER && df -h /tmp` (mały tmpfs), pełny przebieg z `--maxfail=1000`. Import na `/mnt/c` jest wolny (9p); długi czas testów to nie błąd kodu.
 - Nie zmieniaj istniejących testów poza miejscami wskazanymi w zadaniach.
 
 ## Review Focus
@@ -51,7 +51,7 @@ Bot dostaje wpis platformy `tokfm` i dwa wzorce w `bot/download_errors.py`. Komu
 
 - [ ] **Step 1: Zapisz bazowy wynik pełnego zestawu testów**
 
-Run: `rm -rf /tmp/pytest-of-pi && df -h /tmp && .venv/bin/python -m pytest tests/ -q -p no:cacheprovider --maxfail=1000 2>&1 | grep -E "^(FAILED|ERROR) | passed| failed" > "$S/baseline-tests.txt"; cat "$S/baseline-tests.txt"`
+Run: `rm -rf /tmp/pytest-of-$USER && df -h /tmp && .venv/bin/python -m pytest tests/ -q -p no:cacheprovider --maxfail=1000 2>&1 | grep -E "^(FAILED|ERROR) | passed| failed" > "$S/baseline-tests.txt"; cat "$S/baseline-tests.txt"`
 Expected: plik z listą `FAILED ...`/`ERROR ...` i linią podsumowania sprzed zmian (porażki środowiskowe WSL, np. brak `7z`, `package-lock.json`, oraz ewentualne z niezacommitowanej pracy właściciela). To punkt odniesienia dla Task 5.
 
 - [ ] **Step 2: Napisz testy, które nie przejdą**
@@ -368,31 +368,31 @@ Expected: brak pobranego MP3 i kopii cookies. Oryginalny `tokfm_probe/cookies.tx
 
 ---
 
-### Task 5: Pełne testy i wdrożenie na rpi5a (za zgodą właściciela)
+### Task 5: Pełne testy i wdrożenie na serwerze produkcyjnym (za zgodą właściciela)
 
-**Files:** brak zmian w repo. Na rpi5a: `~/ytdown/cookies.txt` (poza gitem).
+**Files:** brak zmian w repo. Na serwerze produkcyjnym: `~/ytdown/cookies.txt` (poza gitem).
 
 - [ ] **Step 1: Pełny zestaw testów lokalnie**
 
-Run: `rm -rf /tmp/pytest-of-pi && .venv/bin/python -m pytest tests/ -q -p no:cacheprovider --maxfail=1000 2>&1 | grep -E "^(FAILED|ERROR) | passed| failed" > "$S/final-tests.txt"; diff <(grep -E "^(FAILED|ERROR) " "$S/baseline-tests.txt" | cut -d' ' -f2 | sort) <(grep -E "^(FAILED|ERROR) " "$S/final-tests.txt" | cut -d' ' -f2 | sort) && tail -1 "$S/final-tests.txt"`
+Run: `rm -rf /tmp/pytest-of-$USER && .venv/bin/python -m pytest tests/ -q -p no:cacheprovider --maxfail=1000 2>&1 | grep -E "^(FAILED|ERROR) | passed| failed" > "$S/final-tests.txt"; diff <(grep -E "^(FAILED|ERROR) " "$S/baseline-tests.txt" | cut -d' ' -f2 | sort) <(grep -E "^(FAILED|ERROR) " "$S/final-tests.txt" | cut -d' ' -f2 | sort) && tail -1 "$S/final-tests.txt"`
 Expected: pusty `diff`, czyli te same porażki co w Task 1, Step 1. Liczba `passed` jest większa o nowe testy.
 
 - [ ] **Step 2: Zapytaj właściciela o zgodę**
 
 Dwa osobne pytania:
-1. Czy wypchnąć `develop` i wdrożyć na rpi5a?
-2. Czy dopisać jego ciasteczko `PHPSESSID` z `.tokfm.pl` do `~/ytdown/cookies.txt` na rpi5a (z kopią zapasową pliku)?
+1. Czy wypchnąć `develop` i wdrożyć na serwerze produkcyjnym?
+2. Czy dopisać jego ciasteczko `PHPSESSID` z `.tokfm.pl` do `~/ytdown/cookies.txt` na serwerze produkcyjnym (z kopią zapasową pliku)?
 
 Bez zgody na (1) zakończ plan na tym kroku. Bez zgody na (2) wdrożenie przejdzie, ale płatne odcinki będą zgłaszać brak sesji, dopóki właściciel sam nie doda cookies.
 
-- [ ] **Step 3: Push i sprawdzenie dryfu na rpi5a**
+- [ ] **Step 3: Push i sprawdzenie dryfu na serwerze produkcyjnym**
 
-Run: `git push origin develop && ssh rpi5a 'cd ~/ytdown && git status --short && git log -1 --format=%h'`
-Expected: na rpi5a czysty checkout na `c72fbdb`, poza nieśledzonymi plikami runtime (`restart.sh`, `spotify_oauth.json` itd.). Przy zmodyfikowanych plikach śledzonych zatrzymaj się i postępuj według notatki o dryfie (kopia zapasowa, potem `reset`), ale tylko po ponownej zgodzie właściciela.
+Run: `git push origin develop && ssh mcp-host 'cd ~/ytdown && git status --short && git log -1 --format=%h'`
+Expected: na serwerze produkcyjnym czysty checkout na `c72fbdb`, poza nieśledzonymi plikami runtime (`restart.sh`, `spotify_oauth.json` itd.). Przy zmodyfikowanych plikach śledzonych zatrzymaj się i postępuj według notatki o dryfie (kopia zapasowa, potem `reset`), ale tylko po ponownej zgodzie właściciela.
 
-- [ ] **Step 4: Pull, testy i wykrycie wtyczki na rpi5a**
+- [ ] **Step 4: Pull, testy i wykrycie wtyczki na serwerze produkcyjnym**
 
-Run: `ssh rpi5a 'cd ~/ytdown && git pull --ff-only origin develop && venv/bin/python -m pytest tests/ -q -p no:cacheprovider --maxfail=1000 2>&1 | tail -15 && venv/bin/python -c "import yt_dlp; yt_dlp.YoutubeDL({\"quiet\": True}); from yt_dlp.globals import plugin_ies; print(sorted(plugin_ies.value))"'`
+Run: `ssh mcp-host 'cd ~/ytdown && git pull --ff-only origin develop && venv/bin/python -m pytest tests/ -q -p no:cacheprovider --maxfail=1000 2>&1 | tail -15 && venv/bin/python -c "import yt_dlp; yt_dlp.YoutubeDL({\"quiet\": True}); from yt_dlp.globals import plugin_ies; print(sorted(plugin_ies.value))"'`
 Expected: wynik bazowy (1471 passed plus 7 porażek MCP ze środowiska) powiększony o nowe testy, bez nowych porażek. Na końcu `['TokFMIE', 'TokFMNonEpisodeIE']`.
 
 - [ ] **Step 5: Dopisz cookies TOK FM (tylko przy zgodzie na pytanie 2)**
@@ -400,7 +400,7 @@ Expected: wynik bazowy (1471 passed plus 7 porażek MCP ze środowiska) powięks
 Jedno wywołanie z `set -e`: najpierw kopia zapasowa, a gdy kopia się nie uda, nic nie jest zmieniane. Linia ciasteczka idzie przez stdin, więc nie trafia do wiersza poleceń ani na ekran.
 
 ```bash
-awk -F'\t' '$1 ~ /tokfm\.pl$/ && $6 == "PHPSESSID"' "$S/tokfm_probe/cookies.txt" | ssh rpi5a 'set -e; cd ~/ytdown
+awk -F'\t' '$1 ~ /tokfm\.pl$/ && $6 == "PHPSESSID"' "$S/tokfm_probe/cookies.txt" | ssh mcp-host 'set -e; cd ~/ytdown
 line=$(cat); [ -n "$line" ]
 if [ -f cookies.txt ]; then cp -p cookies.txt "cookies.txt.bak-$(date +%Y%m%d-%H%M%S)"; else printf "# Netscape HTTP Cookie File\n" > cookies.txt; fi
 chmod 600 cookies.txt
@@ -414,7 +414,7 @@ Expected: wypisana liczba to `1`. Wartość ciasteczka nie pojawia się w żadny
 
 - [ ] **Step 6: Restart i kontrola logów**
 
-Run: `ssh rpi5a 'sudo systemctl restart ytdown.service && sleep 5 && systemctl is-active ytdown.service && journalctl -u ytdown.service --since "-2 min" --no-pager | grep -c "api.telegram.org/bot"; journalctl -u ytdown.service --since "-2 min" --no-pager | grep -i "error while importing\|traceback" || echo clean'`
+Run: `ssh mcp-host 'sudo systemctl restart ytdown.service && sleep 5 && systemctl is-active ytdown.service && journalctl -u ytdown.service --since "-2 min" --no-pager | grep -c "api.telegram.org/bot"; journalctl -u ytdown.service --since "-2 min" --no-pager | grep -i "error while importing\|traceback" || echo clean'`
 Expected: `active`, `0`, `clean`.
 
 - [ ] **Step 7: Próba w Telegramie (właściciel)**

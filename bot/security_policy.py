@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, urlparse, urlsplit
 
 from bot.platforms import all_domains, detect_by_domain, get_platform
 
@@ -101,7 +101,48 @@ def _offline_redirect_target(url: str) -> str | None:
     return None
 
 
-def extract_url_from_text(text) -> str | None:
+MEDIUM_HOSTS = frozenset({"medium.com", "www.medium.com"})
+STORY_PATH = re.compile(r"/(?:p/|(?:[@\w.%-]+/)?(?:[\w.%-]+-)?)([a-f\d]{12})/?$")
+
+
+def medium_story_url(url):
+    try:
+        parts = urlsplit(url)
+        if parts.scheme == "https" and parts.netloc.lower() in MEDIUM_HOSTS and STORY_PATH.fullmatch(parts.path):
+            return f"https://{parts.netloc.lower()}{parts.path}"
+    except (ValueError, TypeError):
+        pass
+    return None
+
+
+WYBORCZA_HOSTS = frozenset({"wyborcza.pl"})
+WYBORCZA_PATH = re.compile(r"/(?:[a-z0-9-]+/)*(?:1|7),[0-9]+,([0-9]+),[a-zA-Z0-9_~-][a-zA-Z0-9_.~-]*\.html")
+
+
+def wyborcza_article_url(url, *, saved_html=False):
+    """Recognize a story URL. Sibling publications are supported for offline import only."""
+    try:
+        parts = urlsplit(url)
+        host = parts.netloc.lower()
+        if host == "www.wyborcza.pl":
+            host = "wyborcza.pl"
+        path = re.sub("%2c", ",", parts.path, flags=re.IGNORECASE)
+        offline_host = saved_html and (
+            re.fullmatch(r"[a-z0-9-]+\.wyborcza\.pl", host)
+            or host.removeprefix("www.") in {"wyborcza.biz", "wysokieobcasy.pl", "magazyn-kuchnia.pl"}
+        )
+        if parts.scheme == "https" and (host in WYBORCZA_HOSTS or offline_host) and WYBORCZA_PATH.fullmatch(path):
+            return f"https://{host}{path}"
+    except (ValueError, TypeError):
+        pass
+    return None
+
+
+def article_url(url):
+    return medium_story_url(url) or wyborcza_article_url(url)
+
+
+def extract_url_from_text(text, *, include_articles=False) -> str | None:
     """Return the first supported URL found in free-form text, or None.
 
     Handles messages where the user prefixes the link with descriptive text
@@ -115,6 +156,10 @@ def extract_url_from_text(text) -> str | None:
         return None
     for match in _URL_PATTERN.finditer(text):
         candidate = match.group(0).rstrip(_URL_TRAILING_PUNCT)
+        if include_articles:
+            story = medium_story_url(candidate) or wyborcza_article_url(candidate, saved_html=True)
+            if story:
+                return story
         resolved = _offline_redirect_target(candidate) or candidate
         if validate_url(resolved):
             return resolved

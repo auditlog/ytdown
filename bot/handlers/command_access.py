@@ -176,6 +176,9 @@ async def handle_pin(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if pending_action:
         if pending_action.kind == "url":
             await process_youtube_link(update, context, pending_action.payload)
+        elif pending_action.kind == "article_html":
+            from bot.handlers.articles import offer_article
+            await offer_article(update, context, file_id=pending_action.payload)
         elif pending_action.kind == "audio":
             await process_audio_file(update, context, pending_action.payload)
         elif pending_action.kind == "video":
@@ -238,13 +241,17 @@ HELP_TEXT = (
     "Odcinki, utwory, albumy i playlisty — przy albumach zaznacz utwory i pobierz je "
     "pojedynczo albo w paczkach 7z.\n\n"
     "Komendy\n"
+    "/filmy — polskie napisy do filmów z dysku sieciowego\n"
     "/stop — zatrzymaj trwające pobieranie lub przetwarzanie\n"
     "/history — historia pobrań\n"
     "/logout — wyloguj się"
 )
 
 HELP_ADMIN_SECTION = (
-    "\n\nKomendy administratora\n"
+    "\n\nArtykuły z Medium i Wyborczej\n"
+    "W prywatnym czacie wyślij link do artykułu lub plik HTML zapisany z przeglądarki. "
+    "Wybierz DOCX, PDF albo oba formaty.\n"
+    "\nKomendy administratora\n"
     "/status — miejsce na dysku i stan plików\n"
     "/cleanup — usuń pliki starsze niż 24 h\n"
     "/users — lista autoryzowanych użytkowników\n"

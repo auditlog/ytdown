@@ -27,6 +27,7 @@ downloads/
 download_history.json
 mcp_data/
 media_library/
+subtitle_jobs/
 
 # Node
 node_modules/
@@ -64,3 +65,8 @@ git/
 # Credential files - any cookie jar, never commit
 *cookies*.txt
 *_cookies.txt
+cookies_medium.txt
+cookies_wyborcza.txt
+
+# Deployment notes with real host names, never commit
+docs/private/
