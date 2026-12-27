@@ -12,6 +12,7 @@ import logging
 import os
 import re
 import threading
+import time
 from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
@@ -25,6 +26,7 @@ from bot.handlers.media_studio import _allowed, _args, _auth
 from bot.jobs import JobDescriptor, job_registry
 from bot.security_throttling import RATE_LIMIT_MESSAGE, check_rate_limit
 from bot.subtitles import audio
+from bot.subtitles.episodes import compact, episode_of, parse_numbers, parse_season
 from bot.subtitles.errors import BudgetExceeded, SubtitleCancelled, SubtitleError
 from bot.subtitles.library import Library, polish_sidecar, source_sidecar
 from bot.subtitles.pipeline import SPEECH_PRICE, FilmJob, estimate_cost
@@ -36,6 +38,8 @@ from bot.transcription_providers import get_api_key
 
 PAGE = 12
 MAX_TOKENS = 5000
+PROMPT_SECONDS = 15 * 60
+LISTED = 25
 DEFAULT_LIMIT = 50.0
 NOT_CONFIGURED = "Folder z filmami nie jest jeszcze skonfigurowany (SUBTITLES_FILMS_DIR)."
 _QUALITY = re.compile(r"[ .\[(]*(?:Blu-?ray|WEB-?DL|WEB-?Rip|HDTV|BDRip|DVDRip|2160p|1080p|720p).*$",
@@ -57,6 +61,8 @@ class FilmService:
         self.running: str | None = None
         self.budget_notice: str | None = None
         self._tokens: OrderedDict[str, str] = OrderedDict()
+        # (chat, user) -> folder and time of a request to type episode numbers
+        self.prompts: dict[tuple[int, int], tuple[str, float]] = {}
 
     def token(self, relative: str) -> str:
         """Short stand-in for a path; callback data holds at most 64 bytes."""
@@ -158,6 +164,8 @@ async def _show_folder(update, context, service, relative="", page=0):
         rows.append(turn)
     top = relative in ("", ".")
     if entries and not top:
+        if sum(1 for film in listing.films if episode_of(film)) > 1:
+            rows.append(_button("🔢 Wybierz odcinki", "flm_eps_" + here))
         rows.append(_button("Napisy do całego folderu", "flm_all_" + here))
     if not top:
         rows.append(_button("⬆ Folder wyżej", f"flm_d_{service.token(service.library.parent(relative))}_0"))
@@ -172,7 +180,8 @@ async def _show_folder(update, context, service, relative="", page=0):
         text += "\nNie dodano jeszcze żadnego folderu." if top else "\nNie ma tu filmów."
     text += f"\nW kolejce do napisów: {waiting}" if waiting else ""
     if top and entries:
-        text += "\n\nWybierz film albo wyszukaj: /filmy tytuł"
+        text += ("\n\nWybierz film albo wyszukaj: /filmy tytuł"
+                 "\nKilka odcinków naraz: /filmy s04 1-5, 8")
     await _show(update, context, text, rows)
 
 
@@ -235,8 +244,7 @@ async def _show_film(update, context, service, relative):
     )
 
 
-def _plan_folder(service: FilmService, relative: str) -> dict:
-    films = service.library.films_below(relative)
+def _plan(service: FilmService, films: list[str]) -> dict:
     queued = {item.film for item in service.queue.snapshot()}
 
     def check(film):
@@ -254,6 +262,7 @@ def _plan_folder(service: FilmService, relative: str) -> dict:
     prices = [_price(facts) for _, facts in todo]
     return {
         "films": [film for film, _ in todo],
+        "with_polish": [film for film, _, reason in checked if reason == "polish"],
         "duration": sum(facts["duration"] for _, facts in todo),
         "low": sum(price[0] for price in prices), "high": sum(price[1] for price in prices),
         **{reason: sum(1 for item in checked if item[2] == reason)
@@ -261,12 +270,23 @@ def _plan_folder(service: FilmService, relative: str) -> dict:
     }
 
 
+def _plan_folder(service: FilmService, relative: str) -> dict:
+    return _plan(service, service.library.films_below(relative))
+
+
 async def _show_folder_plan(update, context, service, relative):
     await _show(update, context, "Sprawdzam filmy w folderze…")
     plan = await asyncio.to_thread(_plan_folder, service, relative)
     back = _button("⬅ Wróć", f"flm_d_{service.token(relative)}_0")
-    skipped = []
-    if plan["polish"]:
+    await _show_plan(update, context, service, plan, "flm_allgo_" + service.token(relative), [back])
+
+
+async def _show_plan(update, context, service, plan, confirm, rows, listed="", missing=""):
+    skipped = [missing] if missing else []
+    if plan["with_polish"] and listed:
+        skipped.append(f"Pomijam, bo mają polskie napisy: {_tags(plan['with_polish'])}. "
+                       "Dopasowanie sprawdzisz po wybraniu pojedynczego filmu.")
+    elif plan["polish"]:
         skipped.append(f"Pomijam filmy z polskimi napisami: {plan['polish']}. "
                        "Dopasowanie sprawdzisz po wybraniu pojedynczego filmu.")
     if plan["queued"]:
@@ -275,16 +295,115 @@ async def _show_folder_plan(update, context, service, relative):
         skipped.append(f"Nie udało się odczytać: {plan['unreadable']}.")
     notes = "\n".join(skipped)
     if not plan["films"]:
-        await _show(update, context, f"Nie ma tu nic do zrobienia.\n{notes}", [back])
+        await _show(update, context, f"Nie ma tu nic do zrobienia.\n{notes}", rows)
         return
     left = max(0.0, service.ledger.limit - await asyncio.to_thread(service.ledger.spent))
     await _show(
         update, context,
-        f"Filmy do zrobienia: {len(plan['films'])}, razem {_length(plan['duration'])}\n"
+        f"{listed}Filmy do zrobienia: {len(plan['films'])}, razem {_length(plan['duration'])}\n"
         f"Koszt: {_range(plan['low'], plan['high'])}\n"
         f"Zostało w limicie na ten miesiąc: {_money(left)} USD\n{notes}",
-        [_button("Dodaj do kolejki", "flm_allgo_" + service.token(relative)), back],
+        [_button("Dodaj do kolejki", confirm), *rows],
     )
+
+
+def _tags(films: list[str]) -> str:
+    """Episodes as "S04: 1–3, 8"."""
+
+    seasons: dict[int, set[int]] = {}
+    for film in films:
+        episode = episode_of(film)
+        seasons.setdefault(episode.season, set()).update(episode.numbers)
+    return "; ".join(f"S{season:02d}: {compact(numbers)}" for season, numbers in sorted(seasons.items()))
+
+
+async def _ask_for_episodes(update, context, service, relative):
+    listing = await asyncio.to_thread(service.library.list, relative)
+    films = [film for film in listing.films if episode_of(film)]
+    if not films:
+        raise SubtitleError("Pliki w tym folderze nie mają numerów odcinków w nazwach.")
+    several = len({episode_of(film).season for film in films}) > 1
+    service.prompts[update.effective_chat.id, update.effective_user.id] = (relative, time.monotonic())
+    await _show(
+        update, context,
+        f"📂 {Path(relative).name}\nOdcinki w folderze: {_tags(films)}\n\n"
+        f"Napisz, do których zrobić napisy, np. {'s04 ' if several else ''}1-5, 8, 12",
+        [_button("⬅ Wróć", f"flm_d_{service.token(relative)}_0")],
+    )
+
+
+async def _show_episodes(update, context, service, films, season, wanted, folder=None):
+    """Plan for chosen episodes; nothing is paid before the user confirms it."""
+
+    chosen = [film for film in films if (episode := episode_of(film))
+              and episode.season == season and episode.numbers & wanted]
+    found = set().union(*(episode_of(film).numbers for film in chosen))
+    if not chosen:
+        raise SubtitleError(f"Nie znalazłem w sezonie {season} odcinków: {compact(wanted)}.")
+    missing = f"Nie znalazłem odcinków: {compact(wanted - found)}." if wanted - found else ""
+    if not update.callback_query:
+        await context.bot.send_chat_action(chat_id=update.effective_chat.id, action="typing")
+    plan = await asyncio.to_thread(_plan, service, chosen)
+    names = [_QUALITY.sub("", Path(film).stem) or Path(film).stem for film in plan["films"]]
+    listed = "\n".join("🎬 " + name[:100] for name in names[:LISTED])
+    if len(names) > LISTED:
+        listed += f"\n…i jeszcze {len(names) - LISTED}"
+    rows = []
+    if folder is not None:
+        rows = [_button("🔢 Zmień odcinki", "flm_eps_" + service.token(folder)),
+                _button("⬅ Wróć do folderu", f"flm_d_{service.token(folder)}_0")]
+    await _show_plan(update, context, service, plan,
+                     "flm_epsgo_" + service.token("\n".join(plan["films"])), rows,
+                     listed=listed + "\n\n", missing=missing)
+
+
+async def _open_season(update, context, service, title, season, wanted):
+    films = await asyncio.to_thread(service.library.season, season, title)
+    if not films:
+        raise SubtitleError(f"Nie znalazłem sezonu {season}. Pełną listę pokaże /filmy.")
+    shows = {episode_of(film).show for film in films}
+    if len(shows) > 1:
+        names = "\n".join("• " + (show or "bez tytułu") for show in sorted(shows)[:10])
+        raise SubtitleError(
+            f"Sezon {season} ma kilka seriali:\n{names}\n\nDopisz tytuł, np. /filmy tytuł s{season:02d} 1-5, "
+            "albo wejdź do folderu i użyj „Wybierz odcinki”.")
+    await _show_episodes(update, context, service, films, season, wanted)
+
+
+def forget_episode_prompt(update) -> None:
+    if _service is not None:
+        _service.prompts.pop((update.effective_chat.id, update.effective_user.id), None)
+
+
+async def handle_pending_episodes(update, context) -> bool:
+    """Take episode numbers typed after "Wybierz odcinki"; False leaves the text to others."""
+
+    key = (update.effective_chat.id, update.effective_user.id)
+    prompt = _service.prompts.get(key) if _service is not None else None
+    if prompt is None:
+        return False
+    folder, asked = prompt
+    text = (update.effective_message.text or "").strip()
+    if time.monotonic() - asked > PROMPT_SECONDS or "://" in text or "www." in text:
+        forget_episode_prompt(update)
+        return False
+    service = _service
+    try:
+        listing = await asyncio.to_thread(service.library.list, folder)
+        seasons = {episode.season for film in listing.films if (episode := episode_of(film))}
+        parsed = parse_season(text)
+        season, wanted = parsed[1:] if parsed else (None, parse_numbers(text))
+        if not wanted:
+            raise SubtitleError("Nie rozumiem numerów. Napisz np. 1-5, 8, 12")
+        if season is None:
+            if len(seasons) != 1:
+                raise SubtitleError("W tym folderze jest kilka sezonów. Napisz też sezon, np. s04 1-5, 8")
+            season = next(iter(seasons))
+        await _show_episodes(update, context, service, listing.films, season, wanted, folder)
+        forget_episode_prompt(update)
+    except SubtitleError as exc:
+        await context.bot.send_message(chat_id=update.effective_chat.id, text=str(exc))
+    return True
 
 
 async def _show_disk(update, context, service, relative="", page=0):
@@ -368,6 +487,7 @@ async def films_command(update, context):
     if not await _auth(update, context):
         return
     query = _args(update)
+    forget_episode_prompt(update)
     try:
         service = get_service()
         if not query:
@@ -395,6 +515,10 @@ async def _open(update, context, service, query):
                 await _show_disk(update, context, service, hidden)
                 return
         raise SubtitleError("Nie widzę takiej ścieżki. Mam dostęp tylko do folderów z listy /filmy.")
+    chosen = parse_season(query)
+    if chosen:
+        await _open_season(update, context, service, *chosen)
+        return
     found = await asyncio.to_thread(service.library.search, query)
     if not found:
         raise SubtitleError("Nie znalazłem takiego filmu. Pełną listę pokaże /filmy.")
@@ -420,6 +544,7 @@ async def handle_film_path(update, context):
 async def handle_film_callback(update, context, data):
     if not await _auth(update, context):
         return
+    forget_episode_prompt(update)
     try:
         service = get_service()
         if data == "flm_clear":
@@ -431,7 +556,7 @@ async def handle_film_callback(update, context, data):
         if data == "flm_unmap":
             await _handle_mapping(update, context, service, "unmap", "", 0)
             return
-        match = re.fullmatch(r"flm_(d|f|go|all|allgo|map|mapgo|unmapgo)_([a-f0-9]{16})(?:_(\d{1,4}))?", data)
+        match = re.fullmatch(r"flm_(d|f|go|all|allgo|eps|epsgo|map|mapgo|unmapgo)_([a-f0-9]{16})(?:_(\d{1,4}))?", data)
         if not match:
             raise SubtitleError("Nieznany przycisk. Użyj /filmy.")
         action, relative = match[1], service.path(match[2])
@@ -444,6 +569,13 @@ async def handle_film_callback(update, context, data):
         elif action == "go":
             await asyncio.to_thread(service.library.film, relative)
             await _enqueue(update, context, service, [relative])
+        elif action == "eps":
+            await _ask_for_episodes(update, context, service, relative)
+        elif action == "epsgo":
+            films = relative.split("\n")
+            for film in films:
+                await asyncio.to_thread(service.library.film, film)
+            await _enqueue(update, context, service, films)
         elif action == "all":
             await _show_folder_plan(update, context, service, relative)
         else:

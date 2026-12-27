@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from bot.subtitles.cues import Cue, looks_polish, parse_srt
+from bot.subtitles.episodes import episode_of
 from bot.subtitles.errors import SubtitleError
 
 VIDEO_EXTENSIONS = frozenset({
@@ -150,6 +151,18 @@ class Library:
         words = query.casefold().split()
         return self._walk("", SEARCH_RESULTS,
                           lambda path: all(word in path.casefold() for word in words))
+
+    def season(self, season: int, title: str = "") -> list[str]:
+        """Episodes of one season, optionally only where the path contains the title."""
+
+        words = title.casefold().split()
+
+        def accept(path):
+            episode = episode_of(path)
+            return bool(episode) and episode.season == season and all(
+                word in path.casefold() for word in words)
+
+        return self._walk("", FOLDER_FILMS, accept)
 
     def parse_path(self, text: str) -> str | None:
         """Turn a pasted path into a relative one, or None if nothing matches.

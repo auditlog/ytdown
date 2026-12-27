@@ -73,6 +73,10 @@ folders, retaining files only when handed to the pending archive workflow.
 path (`share\...`) works too. A whole folder can be queued; films run one at a time and the
 queue survives a restart.
 
+Several episodes can be chosen by number: press **Wybierz odcinki** in a season folder and type
+`1-5, 8, 12`, or send `/filmy s04 1-5, 8, 12` (with a title before the season if several series match).
+Numbers come from file names (`S04E12`, `4x12`). The bot lists the episodes and the estimated cost first.
+
 1. A Polish subtitle file next to the film is checked against the speech (three samples of about
    three minutes). It is kept, saved as a time-corrected copy, or replaced by new subtitles in
    `Film.pl.srt`. An existing file is never overwritten.

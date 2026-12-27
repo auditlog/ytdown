@@ -97,6 +97,7 @@ from bot.handlers.inbound_video import (
     _extract_video_info,
     extracted_process_video_file,
 )
+from bot.handlers.films import handle_pending_episodes
 from bot.handlers.transcript_prompt_handlers import handle_pending_transcript_prompt
 from bot.handlers.trim_callbacks import handle_pending_trim_input
 
@@ -292,6 +293,10 @@ async def handle_youtube_link(update: Update, context: ContextTypes.DEFAULT_TYPE
             "Wymagane uwierzytelnienie!\n\n"
             "Proszę podaj 8-cyfrowy kod PIN, aby uzyskać dostęp."
         )
+        return
+
+    # First, because the last pressed button decides: any other one ends this wait.
+    if await handle_pending_episodes(update, context):
         return
 
     if await handle_pending_transcript_prompt(update, context):
