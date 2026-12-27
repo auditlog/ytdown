@@ -19,6 +19,7 @@ from pathlib import Path
 
 from bot.subtitles import audio, sync
 from bot.subtitles.cues import Cue, build_cues, join_fragments, looks_polish, parse_srt, render_srt
+from bot.subtitles.episodes import episode_of
 from bot.subtitles.errors import SubtitleCancelled, SubtitleError
 from bot.subtitles.library import (
     Library, choose_target, describe, polish_sidecar, read_subtitles, source_sidecar,
@@ -187,8 +188,7 @@ class FilmJob:
         if re.match(r"(?:season|sezon|series|s)\s*\d+$", folder.name, re.IGNORECASE):
             folder = folder.parent
         # Files without an episode number are separate films, even in one folder.
-        episode = re.search(r"S\d{1,2}[ ._-]?E\d{1,3}|\b\d{1,2}x\d{2}\b", self.film.stem, re.IGNORECASE)
-        name = str(folder) if episode or folder != self.film.parent else self.relative
+        name = str(folder) if episode_of(self.film) or folder != self.film.parent else self.relative
         path = self.storage_root / "people" / (hashlib.sha256(name.encode()).hexdigest()[:24] + ".json")
         people = People(read_json(path, []), lambda entries: write_json(path, entries))
         return Translator(api_key=self.api_key, ledger=self.ledger, people=people,
