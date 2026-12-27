@@ -247,7 +247,7 @@ pip install instaloader
 
 ```bash
 # Klonuj repozytorium
-git clone https://github.com/share/ytdown.git
+git clone https://github.com/auditlog/ytdown.git
 cd ytdown
 
 # Zainstaluj Poetry (jeśli nie masz)
@@ -270,7 +270,7 @@ Poetry instaluje zależności z `pyproject.toml`. Biblioteki opcjonalne, takie j
 
 ```bash
 # Klonuj repozytorium
-git clone https://github.com/share/ytdown.git
+git clone https://github.com/auditlog/ytdown.git
 cd ytdown
 
 # Utwórz środowisko wirtualne
