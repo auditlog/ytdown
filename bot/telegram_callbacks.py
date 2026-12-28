@@ -55,7 +55,11 @@ from bot.handlers.playlist_callbacks import (
 )
 from bot.handlers.spotify_callbacks import download_spotify_video, transcribe_spotify_video
 from bot.handlers.spotify_collection_callbacks import handle_spotify_collection_callback
-from bot.handlers.transcript_prompt_handlers import handle_speaker_callback, handle_transcript_prompt_callback
+from bot.handlers.transcript_prompt_handlers import (
+    handle_speaker_callback,
+    handle_transcript_done_callback,
+    handle_transcript_prompt_callback,
+)
 from bot.handlers.trim_callbacks import NO_ROOM_TEXT, ensure_trim_authorized, handle_trim_callback
 from bot.handlers.films import forget_episode_prompt, handle_film_callback
 from bot.handlers.media_studio import handle_media_callback
@@ -191,6 +195,10 @@ async def _route_callback(update: Update, context: ContextTypes.DEFAULT_TYPE, da
 
     if data.startswith(("tr_prompt_", "tr_fix_")):
         await handle_transcript_prompt_callback(update, context, data)
+        return
+
+    if data.startswith("tr_done_"):
+        await handle_transcript_done_callback(update, context, data)
         return
 
     if data.startswith("tr_spk_"):
