@@ -77,7 +77,7 @@ def test_transcribe_audio_sends_scribe_request_with_speakers_and_clean_text(monk
     url, kwargs = calls[0]
     assert url == "https://openrouter.ai/api/v1/audio/transcriptions"
     assert kwargs["headers"]["Authorization"] == "Bearer or-key"
-    assert kwargs["data"]["model"] == "elevenlabs/scribe-v2"
+    assert kwargs["data"]["model"] == "elevenlabs/scribe-v3"
     assert kwargs["data"]["response_format"] == "verbose_json"
     assert kwargs["data"]["timestamp_granularities[]"] == "word"
     options = json.loads(kwargs["data"]["provider"])["options"]["elevenlabs"]
@@ -116,6 +116,24 @@ def test_transcribe_audio_passes_language_when_given(monkeypatch, tmp_path):
     providers.transcribe_audio(str(audio_file), "or-key", language="pl", requests_module=providers.requests)
 
     assert captured["language"] == "pl"
+
+
+def test_transcribe_audio_sends_keyterms_only_when_given(monkeypatch, tmp_path):
+    audio_file = _audio(tmp_path)
+    sent = []
+
+    def fake_post(_url, **kwargs):
+        sent.append(kwargs["data"])
+        return _Resp(payload=_scribe_payload())
+
+    monkeypatch.setattr(providers.requests, "post", fake_post)
+    providers.transcribe_audio(str(audio_file), "key", requests_module=providers.requests)
+    providers.transcribe_audio(
+        str(audio_file), "key", keyterms=("Anna Nowak", "Jan"), requests_module=providers.requests,
+    )
+
+    assert "keyterms[]" not in sent[0]
+    assert sent[1]["keyterms[]"] == ["Anna Nowak", "Jan"]
 
 
 def test_transcribe_audio_strips_sound_tags_from_text(monkeypatch, tmp_path):

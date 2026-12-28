@@ -15,6 +15,7 @@ from bot.services.download_service import send_progress_update
 from bot.speakers import (
     format_speaker_summary,
     identify_speakers,
+    load_known_people,
     load_speaker_parts,
     name_speakers,
     render_labeled_transcript,
@@ -132,6 +133,7 @@ async def run_transcription_with_progress(
     executor: Any,
     status_callback: Callable[[str], Any],
     cancellation: "JobCancellation | None" = None,
+    known_people: tuple[str, ...] = (),
 ) -> str | None:
     """Run the MP3 transcription pipeline and forward progress updates.
 
@@ -153,6 +155,7 @@ async def run_transcription_with_progress(
             progress_callback,
             language=None,
             cancellation=cancellation,
+            known_people=known_people,
         ),
     )
 
@@ -330,10 +333,11 @@ async def generate_speaker_labels_artifact(
     if not parts:
         return None
 
+    known_people = load_known_people(transcript_path)
     loop = asyncio.get_event_loop()
     identification = await loop.run_in_executor(
         executor,
-        lambda: identify_speakers(parts, hints, api_key=api_key),
+        lambda: identify_speakers(parts, hints, api_key=api_key, known_people=known_people),
     )
     if identification is None:
         return None

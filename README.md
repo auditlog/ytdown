@@ -179,7 +179,7 @@ for TLS, revalidate redirects and enforce download limits.
 - **Multi-platform**: pobieranie z YouTube, Vimeo, TikTok, Instagram, LinkedIn, X (via yt-dlp), podcastów Spotify i Castbox, audycji TOK FM (własna wtyczka yt-dlp) oraz utworów dopasowanych w YT Music
 - Video at the highest available source resolution, including 4K/8K, plus lower-quality presets
 - Ekstrakcja ścieżek audio (MP3, M4A, FLAC, WAV, Opus)
-- Automatyczna transkrypcja audio (ElevenLabs Scribe v2 przez OpenRouter), z rozróżnianiem mówców
+- Automatyczna transkrypcja audio (ElevenLabs Scribe v3 przez OpenRouter), z rozróżnianiem mówców; nazwiska z opisu odcinka (np. TOK FM) pomagają je poprawnie zapisać
 - **Rozpoznawanie rozmówców** — gdy w nagraniu słychać kilka osób, bot może je podpisać (Claude Sonnet 5.6), także na podstawie podanej listy uczestników
 - **Napisy YouTube jako źródło transkrypcji** — natychmiastowe pobieranie napisów (manualnych lub automatycznych) bez zużycia tokenów AI
 - **Poprawianie transkrypcji** — opisujesz zmiany, a bot odsyła cały poprawiony plik i listę poprawek; reszta tekstu zostaje słowo w słowo (Claude Sonnet 5.6)
@@ -700,7 +700,7 @@ ytdown/
 │   ├── transcription.py            # Fasada kompatybilności — deleguje do wyspecjalizowanych transcription_*
 │   ├── transcription_limits.py     # Stałe limitów, heurystyki tokenów, progi czasowe
 │   ├── transcription_chunking.py   # Dzielenie MP3 na części (silence detection, split)
-│   ├── transcription_providers.py  # Adaptery OpenRouter: Scribe v2 (transkrypcja) i Claude (podsumowania)
+│   ├── transcription_providers.py  # Adaptery OpenRouter: Scribe v3 (transkrypcja) i Claude (podsumowania)
 │   ├── transcript_corrections.py   # Poprawki transkrypcji: model podaje zamiany, kod je wstawia
 │   ├── speakers.py                 # Dane o mówcach przy transkrypcji i ich nazywanie przez Claude Sonnet
 │   ├── transcription_pipeline.py   # Orkiestracja pipeline'u transkrypcji MP3

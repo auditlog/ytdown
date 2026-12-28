@@ -1,4 +1,4 @@
-"""OpenRouter adapters: Scribe v2 transcription and Claude text generation.
+"""OpenRouter adapters: Scribe v3 transcription and Claude text generation.
 
 Every model goes through OpenRouter with one key (OPENROUTER_API_KEY):
 speech-to-text through /audio/transcriptions, text models through the
@@ -34,7 +34,7 @@ from bot.transcription_limits import (
 )
 
 OPENROUTER_API_URL = "https://openrouter.ai/api/v1"
-TRANSCRIPTION_MODEL = "elevenlabs/scribe-v2"
+TRANSCRIPTION_MODEL = "elevenlabs/scribe-v3"
 SUMMARY_MODEL = "anthropic/claude-sonnet-5.6"
 # Custom instructions and corrections of a finished transcript.
 FOLLOW_UP_MODEL = "anthropic/claude-sonnet-5.6"
@@ -185,6 +185,7 @@ def transcribe_audio(
     *,
     model=TRANSCRIPTION_MODEL,
     allow_empty=False,
+    keyterms=(),
     requests_module=requests,
     sleep_fn=time.sleep,
 ) -> TranscribedPart | None:
@@ -192,6 +193,9 @@ def transcribe_audio(
 
     ``allow_empty`` returns an empty part instead of None when the request
     worked but the audio holds no speech, e.g. film music.
+
+    ``keyterms`` are names Scribe should expect and spell as given. They raise
+    the price by a quarter, so the field is left out when there are none.
 
     Rate limits, server errors and network failures are retried with backoff;
     other errors (e.g. a rejected API key) fail at once. Returns None on failure.
@@ -230,6 +234,8 @@ def transcribe_audio(
     }
     if language:
         data["language"] = language
+    if keyterms:
+        data["keyterms[]"] = list(keyterms)  # requests repeats the field once per term
 
     response = _post_with_retries(
         requests_module,

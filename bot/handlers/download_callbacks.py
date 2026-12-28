@@ -109,6 +109,7 @@ from bot.handlers.time_range_callbacks import (
     show_time_range_options,
 )
 from bot.handlers.transcript_prompt_handlers import offer_custom_transcript_prompt
+from bot.speakers import people_from_metadata
 from bot.platforms import get_platform
 
 GENERIC_COOKIES_HINT = (
@@ -490,6 +491,7 @@ async def download_file(
                     executor=_executor,
                     status_callback=lambda status: update_status(f"Transkrypcja w toku...\n\n{status}"),
                     cancellation=cancellation,
+                    known_people=people_from_metadata(info),
                 )
 
                 if cancellation.event.is_set():
