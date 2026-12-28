@@ -29,7 +29,7 @@ from bot.transcription_limits import (
 )
 from bot.transcription_providers import SpeakerTurn, chat_completion
 
-SPEAKER_MODEL = "anthropic/claude-sonnet-5.5"
+SPEAKER_MODEL = "anthropic/claude-sonnet-5.6"
 SIDECAR_SUFFIX = "_speakers.json"
 _TRANSCRIPT_SUFFIX = "_transcript.md"
 _SIDECAR_VERSION = 1

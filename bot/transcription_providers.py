@@ -35,7 +35,7 @@ from bot.transcription_limits import (
 
 OPENROUTER_API_URL = "https://openrouter.ai/api/v1"
 TRANSCRIPTION_MODEL = "elevenlabs/scribe-v2"
-SUMMARY_MODEL = "anthropic/claude-haiku-4.5"
+SUMMARY_MODEL = "anthropic/claude-sonnet-5.6"
 # Custom instructions and corrections of a finished transcript.
 FOLLOW_UP_MODEL = "anthropic/claude-sonnet-5.6"
 
@@ -336,7 +336,7 @@ def generate_summary(
     requests_module=requests,
     sleep_fn=time.sleep,
 ):
-    """Generate a summary of transcription text with Claude Haiku."""
+    """Generate a summary of transcription text with Claude Sonnet."""
 
     if not api_key:
         logging.error("Cannot generate a summary without an OpenRouter API key.")
@@ -358,7 +358,8 @@ def generate_summary(
         3: "Przygotuj podsumowanie w formie punktów (bullet points) następującego tekstu:",
         4: "Przygotuj podział zadań na osoby na podstawie następującego tekstu:",
     }
-    summary_max_tokens = {1: 4096, 2: 16384, 3: 8192, 4: 8192}
+    # Includes room for reasoning tokens, which count against the same limit.
+    summary_max_tokens = {1: 8192, 2: 20480, 3: 12288, 4: 12288}
     reply = chat_completion(
         api_key,
         model=SUMMARY_MODEL,
@@ -366,8 +367,9 @@ def generate_summary(
             "role": "user",
             "content": f"{prompts.get(summary_type, prompts[1])}\n\n{transcript_text}",
         }],
-        max_tokens=summary_max_tokens.get(summary_type, 8192),
-        timeout=max(240, input_tokens // 300),
+        max_tokens=summary_max_tokens.get(summary_type, 12288),
+        timeout=max(FOLLOW_UP_TIMEOUT_SEC, input_tokens // 300),
+        reasoning={"effort": "low"},
         requests_module=requests_module,
         sleep_fn=sleep_fn,
         purpose="Summary",

@@ -280,18 +280,18 @@ def test_generate_summary_dynamic_max_tokens_by_type(monkeypatch):
 
     monkeypatch.setattr(tr.requests, "post", mock_post)
 
-    # Type 1 (short): 4096
+    # Type 1 (short): 8192
     tr.generate_summary("text", 1)
-    assert captured["json"]["max_tokens"] == 4096
+    assert captured["json"]["max_tokens"] == 8192
 
-    # Type 2 (detailed): 16384
+    # Type 2 (detailed): 20480
     tr.generate_summary("text", 2)
-    assert captured["json"]["max_tokens"] == 16384
+    assert captured["json"]["max_tokens"] == 20480
 
-    # Type 3 (bullet points): 8192
+    # Type 3 (bullet points): 12288
     tr.generate_summary("text", 3)
-    assert captured["json"]["max_tokens"] == 8192
+    assert captured["json"]["max_tokens"] == 12288
 
-    # Type 4 (task division): 8192
+    # Type 4 (task division): 12288
     tr.generate_summary("text", 4)
-    assert captured["json"]["max_tokens"] == 8192
+    assert captured["json"]["max_tokens"] == 12288

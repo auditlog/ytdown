@@ -231,7 +231,7 @@ def test_identify_speakers_asks_sonnet_for_a_schema_bound_map(monkeypatch):
 
     assert result.people[0].name == "Karolina"
     assert captured["api_key"] == "or-key"
-    assert captured["model"] == "anthropic/claude-sonnet-5.5"
+    assert captured["model"] == "anthropic/claude-sonnet-5.6"
     response_format = captured["response_format"]
     assert response_format["type"] == "json_schema"
     assert response_format["json_schema"]["strict"] is True

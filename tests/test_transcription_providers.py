@@ -292,7 +292,7 @@ def test_chat_completion_returns_none_for_a_malformed_body(monkeypatch):
 # --- summaries and custom analyses -------------------------------------------
 
 
-def test_generate_summary_uses_haiku_through_openrouter(monkeypatch):
+def test_generate_summary_uses_sonnet_through_openrouter(monkeypatch):
     captured = {}
 
     def fake_post(url, **kwargs):
@@ -307,8 +307,8 @@ def test_generate_summary_uses_haiku_through_openrouter(monkeypatch):
 
     assert result == "Streszczenie"
     assert captured["url"].endswith("/chat/completions")
-    assert captured["model"] == "anthropic/claude-haiku-4.5"
-    assert captured["max_tokens"] == 8192
+    assert captured["model"] == "anthropic/claude-sonnet-5.6"
+    assert captured["max_tokens"] == 12288
     assert captured["messages"][0]["content"].endswith("tekst")
     assert "punktów" in captured["messages"][0]["content"]
 

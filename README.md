@@ -180,11 +180,11 @@ for TLS, revalidate redirects and enforce download limits.
 - Video at the highest available source resolution, including 4K/8K, plus lower-quality presets
 - Ekstrakcja ścieżek audio (MP3, M4A, FLAC, WAV, Opus)
 - Automatyczna transkrypcja audio (ElevenLabs Scribe v2 przez OpenRouter), z rozróżnianiem mówców
-- **Rozpoznawanie rozmówców** — gdy w nagraniu słychać kilka osób, bot może je podpisać (Claude Sonnet 5.5), także na podstawie podanej listy uczestników
+- **Rozpoznawanie rozmówców** — gdy w nagraniu słychać kilka osób, bot może je podpisać (Claude Sonnet 5.6), także na podstawie podanej listy uczestników
 - **Napisy YouTube jako źródło transkrypcji** — natychmiastowe pobieranie napisów (manualnych lub automatycznych) bez zużycia tokenów AI
 - **Poprawianie transkrypcji** — opisujesz zmiany, a bot odsyła cały poprawiony plik i listę poprawek; reszta tekstu zostaje słowo w słowo (Claude Sonnet 5.6)
 - Własne polecenia do transkrypcji (Claude Sonnet 5.6)
-- Generowanie podsumowań transkrypcji (Claude Haiku 4.5 przez OpenRouter)
+- Generowanie podsumowań transkrypcji (Claude Sonnet 5.6 przez OpenRouter)
 - **Transkrypcja przesłanych plików audio** — wiadomości głosowe, pliki audio i dokumenty audio (np. notatki głosowe z WhatsApp)
 - **Transkrypcja przesłanych plików video** — ekstrakcja audio z MP4, MKV, AVI, MOV, WebM
 - Przycinanie audio według znaczników czasu (✂️), także kilku fragmentów naraz
@@ -672,7 +672,7 @@ pozwala wyciąć kolejne z tego samego źródła.
 
 ## Typy streszczeń
 
-Bot oferuje 4 typy streszczeń AI (Claude Haiku 4.5):
+Bot oferuje 4 typy streszczeń AI (Claude Sonnet 5.6):
 1. Krótkie podsumowanie
 2. Szczegółowe podsumowanie
 3. Punkty kluczowe
@@ -874,7 +874,7 @@ Ten projekt jest dostępny na licencji MIT.
 - [python-telegram-bot](https://github.com/python-telegram-bot/python-telegram-bot) - API Telegram
 - [OpenRouter](https://openrouter.ai/) - dostęp do wszystkich modeli AI jednym kluczem
 - [ElevenLabs Scribe](https://elevenlabs.io/) - transkrypcja audio z rozróżnianiem mówców
-- [Anthropic Claude](https://www.anthropic.com/) - podsumowania (Haiku 4.5) i rozpoznawanie rozmówców (Sonnet 5.5), poprawki i własne polecenia (Sonnet 5.6)
+- [Anthropic Claude](https://www.anthropic.com/) - podsumowania, rozpoznawanie rozmówców, poprawki i własne polecenia (Sonnet 5.6)
 
 ## Language Policy
 

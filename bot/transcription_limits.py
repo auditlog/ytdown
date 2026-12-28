@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-# Claude Haiku 4.5 limits (summaries, served through OpenRouter)
+# Claude limits used for summaries (served through OpenRouter); lower than what
+# Sonnet 5.6 accepts, which keeps one request affordable
 CLAUDE_MAX_OUTPUT_TOKENS = 64_000
 CLAUDE_CONTEXT_WINDOW_TOKENS = 200_000
 
@@ -16,7 +17,7 @@ CUSTOM_PROMPT_MAX_CHARS = 4_000
 FOLLOW_UP_MAX_OUTPUT_TOKENS = 32_000
 FOLLOW_UP_TIMEOUT_SEC = 600
 
-# Speaker naming (Claude Sonnet 5.5 through OpenRouter). The reply is a small
+# Speaker naming (Claude Sonnet 5.6 through OpenRouter). The reply is a small
 # JSON map, but the budget also covers the model's reasoning tokens.
 SPEAKER_HINTS_MAX_CHARS = 1_000
 SPEAKER_MAX_INPUT_TOKENS = SUMMARY_MAX_INPUT_TOKENS
