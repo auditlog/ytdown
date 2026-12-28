@@ -156,6 +156,12 @@ def _transcript_has_speakers(transcript_path: str) -> bool:
     return has_multiple_speakers(load_speaker_parts(transcript_path))
 
 
+def _done_button(token: str) -> InlineKeyboardButton:
+    """Button that ends the work on a transcript and any wait for text about it."""
+
+    return InlineKeyboardButton("✅ Zakończ", callback_data=f"tr_done_{token}")
+
+
 def _prompt_keyboard(token: str, *, repeat: bool = False, speakers: bool = False) -> InlineKeyboardMarkup:
     label = "✍️ Zadaj kolejne polecenie" if repeat else "✍️ Własne polecenie"
     rows = [
@@ -167,6 +173,7 @@ def _prompt_keyboard(token: str, *, repeat: bool = False, speakers: bool = False
             InlineKeyboardButton("🗣 Rozpoznaj rozmówców", callback_data=f"tr_spk_auto_{token}"),
             InlineKeyboardButton("👥 Podaj uczestników", callback_data=f"tr_spk_hint_{token}"),
         ])
+    rows.append([_done_button(token)])
     return InlineKeyboardMarkup(rows)
 
 
@@ -251,6 +258,30 @@ def _clear_pending_prompt(context: ContextTypes.DEFAULT_TYPE, chat_id: int) -> N
     )
 
 
+async def handle_transcript_done_callback(
+    update: Update,
+    context: ContextTypes.DEFAULT_TYPE,
+    data: str,
+) -> None:
+    """Stop waiting for text about this transcript and remove its buttons.
+
+    The transcript stays registered, so buttons on earlier messages keep working.
+    """
+
+    chat_id = update.effective_chat.id
+    token = data.removeprefix("tr_done_")
+    pending = _get_pending_prompt(context, chat_id)
+    if (
+        pending is not None
+        and pending.transcript_token == token
+        and pending.requester_id == update.effective_user.id
+    ):
+        _clear_pending_prompt(context, chat_id)
+    await safe_edit_message(
+        update.callback_query, "Zakończono pracę z tą transkrypcją. Możesz wysłać kolejny link lub plik.",
+    )
+
+
 async def handle_transcript_prompt_callback(
     update: Update,
     context: ContextTypes.DEFAULT_TYPE,
@@ -312,7 +343,7 @@ async def handle_transcript_prompt_callback(
         legacy_key=_PENDING_LEGACY_KEY,
     )
     cancel_markup = InlineKeyboardMarkup(
-        [[InlineKeyboardButton("Anuluj", callback_data=f"{prefix}cancel_{token}")]]
+        [[InlineKeyboardButton("Anuluj", callback_data=f"{prefix}cancel_{token}"), _done_button(token)]]
     )
     if wants_correction:
         text = (
@@ -708,7 +739,7 @@ async def handle_speaker_callback(
             "Dopasuję osoby tylko tam, gdzie wynika to z rozmowy, a resztę opiszę neutralnie.\n\n"
             f"Maksymalna długość: {SPEAKER_HINTS_MAX_CHARS} znaków.",
             reply_markup=InlineKeyboardMarkup(
-                [[InlineKeyboardButton("Anuluj", callback_data=f"tr_spk_cancel_{token}")]]
+                [[InlineKeyboardButton("Anuluj", callback_data=f"tr_spk_cancel_{token}"), _done_button(token)]]
             ),
         )
         return

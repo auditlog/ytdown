@@ -3,6 +3,8 @@
 import asyncio
 from unittest.mock import AsyncMock, Mock
 
+import pytest
+
 from bot.handlers import transcript_prompt_handlers as handlers
 from bot.services.transcription_service import CustomAnalysisResult
 from tests.telegram_callbacks_support import _attach_runtime, _make_context, _make_update
@@ -330,7 +332,7 @@ def test_offer_adds_speaker_buttons_when_two_voices_were_heard(tmp_path):
 
     kwargs = context.bot.send_message.await_args.kwargs
     assert _callback_data(kwargs["reply_markup"]) == [
-        f"tr_prompt_{token}", f"tr_fix_{token}", f"tr_spk_auto_{token}", f"tr_spk_hint_{token}",
+        f"tr_prompt_{token}", f"tr_fix_{token}", f"tr_spk_auto_{token}", f"tr_spk_hint_{token}", f"tr_done_{token}",
     ]
     assert "kilka osób" in kwargs["text"]
 
@@ -344,7 +346,7 @@ def test_offer_has_no_speaker_buttons_for_a_single_voice(tmp_path):
     ))
 
     kwargs = context.bot.send_message.await_args.kwargs
-    assert _callback_data(kwargs["reply_markup"]) == [f"tr_prompt_{token}", f"tr_fix_{token}"]
+    assert _callback_data(kwargs["reply_markup"]) == [f"tr_prompt_{token}", f"tr_fix_{token}", f"tr_done_{token}"]
     assert "kilka osób" not in kwargs["text"]
 
 
@@ -365,7 +367,7 @@ def test_hint_callback_waits_for_participants(tmp_path):
     assert "pending_trim" not in context.user_data
     edit = update.callback_query.edit_message_text.await_args
     assert "kto bierze udział" in edit.args[0]
-    assert _callback_data(edit.kwargs["reply_markup"]) == [f"tr_spk_cancel_{token}"]
+    assert _callback_data(edit.kwargs["reply_markup"]) == [f"tr_spk_cancel_{token}", f"tr_done_{token}"]
 
 
 def test_speaker_cancel_clears_the_wait(tmp_path):
@@ -569,3 +571,43 @@ def test_auto_speaker_callback_drops_a_waiting_participant_list(tmp_path, monkey
     asyncio.run(handlers.handle_speaker_callback(update, context, f"tr_spk_auto_{token}"))
 
     assert runtime.session_store.get_field(10, "pending_transcript_prompt") is None
+
+
+@pytest.mark.parametrize("start", ["tr_prompt_", "tr_fix_", "tr_spk_hint_"])
+def test_done_button_ends_every_kind_of_wait(tmp_path, start):
+    transcript = _conversation_transcript(tmp_path)
+    context = _make_context()
+    token = handlers.register_transcript_context(
+        context, chat_id=10, requester_id=20, transcript_path=str(transcript), title="Talk",
+    )
+
+    def press(data):
+        update = _make_update(data, chat_id=10)
+        update.effective_user.id = 20
+        handler = {"tr_spk_hint_": handlers.handle_speaker_callback}.get(
+            start, handlers.handle_transcript_prompt_callback,
+        ) if data.startswith(start) else handlers.handle_transcript_done_callback
+        asyncio.run(handler(update, context, data))
+        return update.callback_query.edit_message_text.await_args
+
+    asked = press(f"{start}{token}")
+    assert f"tr_done_{token}" in _callback_data(asked.kwargs["reply_markup"])
+    assert "pending_transcript_prompt" in context.user_data
+
+    finished = press(f"tr_done_{token}")
+    assert "pending_transcript_prompt" not in context.user_data
+    assert finished.kwargs.get("reply_markup") is None
+    # Text sent now is an ordinary message again.
+    update = _make_text_update("https://example.com", chat_id=10, user_id=20)
+    assert asyncio.run(handlers.handle_pending_transcript_prompt(update, context)) is False
+
+
+def test_done_button_leaves_a_wait_for_another_transcript(tmp_path):
+    context = _make_context()
+    context.user_data["pending_transcript_prompt"] = handlers.PendingTranscriptPrompt("other", 20)
+    update = _make_update("tr_done_tok", chat_id=10)
+    update.effective_user.id = 20
+
+    asyncio.run(handlers.handle_transcript_done_callback(update, context, "tr_done_tok"))
+
+    assert context.user_data["pending_transcript_prompt"].transcript_token == "other"

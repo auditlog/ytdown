@@ -66,6 +66,16 @@ def test_handle_callback_custom_prompt_does_not_require_active_url(monkeypatch):
     update.callback_query.edit_message_text.assert_not_awaited()
 
 
+def test_handle_callback_routes_the_done_button(monkeypatch):
+    update = _make_update("tr_done_token", chat_id=123)
+    handler = AsyncMock()
+    monkeypatch.setattr(tc, "handle_transcript_done_callback", handler)
+
+    asyncio.run(tc.handle_callback(update, _make_context()))
+
+    assert handler.await_args.args[2] == "tr_done_token"
+
+
 def test_show_audio_summary_options_reads_title_from_runtime_session():
     update = _make_update("audio_transcribe_summary", chat_id=321)
     context = _make_context()
