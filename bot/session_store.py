@@ -71,8 +71,9 @@ class TranscriptContext:
 class PendingTranscriptPrompt:
     """One chat waiting for a specific user to type text about a transcript.
 
-    ``kind`` says what the text is for: a custom instruction ("analysis") or
-    the participants used as hints for speaker naming ("speakers").
+    ``kind`` says what the text is for: a custom instruction ("analysis"),
+    changes to make in the transcript ("correction") or the participants used
+    as hints for speaker naming ("speakers").
     """
 
     transcript_token: str

@@ -32,7 +32,7 @@ NAVIGATION_CALLBACKS = [
     "time_range_preset_first_5", "time_range_preset_last_10", "formats",
     "stop_all", "stop_dismiss", "stop_refresh", "stop_abc123",
     "trim_cancel", "trim_upload", "trim_src_tok", "tr_prompt_tok",
-    "tr_prompt_cancel_tok", "tr_spk_hint_tok", "tr_spk_cancel_tok",
+    "tr_prompt_cancel_tok", "tr_fix_tok", "tr_fix_cancel_tok", "tr_spk_hint_tok", "tr_spk_cancel_tok",
     "arc_cancel_tok", "arc_purge_tok",
     "arc_purge_partial_tok", "noop",
     # Malformed pack choices are not work.

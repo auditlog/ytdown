@@ -383,7 +383,7 @@ def test_generate_custom_analysis_separates_instruction_from_transcript(monkeypa
     )
 
     assert result == "custom result"
-    assert captured["model"] == "anthropic/claude-haiku-4.5"
+    assert captured["model"] == "anthropic/claude-sonnet-5.6"
     system, user = captured["messages"]
     assert system["role"] == "system"
     assert "source material" in system["content"]

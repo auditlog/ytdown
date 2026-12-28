@@ -1,4 +1,4 @@
-"""Follow-up actions for completed transcripts: custom prompts and speaker naming."""
+"""Follow-up actions for completed transcripts: corrections, custom prompts and speaker naming."""
 
 from __future__ import annotations
 
@@ -17,6 +17,7 @@ from bot.runtime import get_config_value_for, record_download_for
 from bot.security_throttling import RATE_LIMIT_MESSAGE, check_rate_limit
 from bot.services.transcription_service import (
     MISSING_AI_KEY_ADMIN_TEXT,
+    generate_corrected_transcript_artifact,
     generate_custom_analysis_artifact,
     generate_speaker_labels_artifact,
     load_transcript_result,
@@ -28,6 +29,7 @@ from bot.session_context import (
 )
 from bot.session_store import PendingTranscriptPrompt, TranscriptContext
 from bot.speakers import has_multiple_speakers, load_speaker_parts, speaker_input_too_long
+from bot.transcript_corrections import CorrectionTooLarge
 from bot.transcription_limits import (
     CUSTOM_PROMPT_MAX_CHARS,
     SPEAKER_HINTS_MAX_CHARS,
@@ -36,11 +38,13 @@ from bot.transcription_limits import (
 
 # PendingTranscriptPrompt.kind of a chat waiting for meeting participants.
 SPEAKER_HINTS_KIND = "speakers"
+# The same for a chat waiting for the changes to make in the transcript.
+CORRECTION_KIND = "correction"
 
 TRANSCRIPT_CONTEXT_TTL = timedelta(hours=24)
-# Each speaker naming registers its labelled file too, so a few rounds must
-# not push the original transcript (and its retry buttons) out.
-MAX_TRANSCRIPT_CONTEXTS = 6
+# Each speaker naming and each correction registers its new file too, so a few
+# rounds must not push the original transcript (and its retry buttons) out.
+MAX_TRANSCRIPT_CONTEXTS = 15
 
 _CONTEXTS_FIELD = "transcript_contexts"
 _CONTEXTS_LEGACY_KEY = "transcript_contexts"
@@ -154,7 +158,10 @@ def _transcript_has_speakers(transcript_path: str) -> bool:
 
 def _prompt_keyboard(token: str, *, repeat: bool = False, speakers: bool = False) -> InlineKeyboardMarkup:
     label = "✍️ Zadaj kolejne polecenie" if repeat else "✍️ Własne polecenie"
-    rows = [[InlineKeyboardButton(label, callback_data=f"tr_prompt_{token}")]]
+    rows = [
+        [InlineKeyboardButton(label, callback_data=f"tr_prompt_{token}")],
+        [InlineKeyboardButton("✏️ Popraw transkrypcję", callback_data=f"tr_fix_{token}")],
+    ]
     if speakers:
         rows.append([
             InlineKeyboardButton("🗣 Rozpoznaj rozmówców", callback_data=f"tr_spk_auto_{token}"),
@@ -184,7 +191,11 @@ async def offer_custom_transcript_prompt(
         return None
 
     speakers = _transcript_has_speakers(transcript_path)
-    text = "Możesz teraz wykonać własne polecenie na tej transkrypcji."
+    text = (
+        "Co dalej z tą transkrypcją?\n\n"
+        "✏️ Popraw transkrypcję — wprowadzę zmiany i odeślę cały poprawiony plik.\n"
+        "✍️ Własne polecenie — odpowiem na pytanie albo przygotuję nowy tekst na jej podstawie."
+    )
     if speakers:
         text += (
             "\n\nW nagraniu słychać kilka osób. Mogę spróbować je rozpoznać i podpisać, "
@@ -209,6 +220,13 @@ def _find_context(
     contexts = _prune_contexts(_get_contexts(context, chat_id))
     _store_contexts(context, chat_id, contexts)
     return contexts.get(token)
+
+
+def _offer_keyboard(context: ContextTypes.DEFAULT_TYPE, chat_id: int, token: str) -> InlineKeyboardMarkup:
+    """Buttons for a transcript, with speaker naming when it is possible."""
+
+    item = _find_context(context, chat_id, token)
+    return _prompt_keyboard(token, speakers=item is not None and _transcript_has_speakers(item.transcript_path))
 
 
 def _get_pending_prompt(
@@ -244,8 +262,10 @@ async def handle_transcript_prompt_callback(
     chat_id = update.effective_chat.id
     requester_id = update.effective_user.id
 
-    if data.startswith("tr_prompt_cancel_"):
-        token = data.removeprefix("tr_prompt_cancel_")
+    wants_correction = data.startswith("tr_fix_")
+    prefix = "tr_fix_" if wants_correction else "tr_prompt_"
+    if data.startswith(f"{prefix}cancel_"):
+        token = data.removeprefix(f"{prefix}cancel_")
         pending = _get_pending_prompt(context, chat_id)
         if (
             pending is not None
@@ -255,14 +275,14 @@ async def handle_transcript_prompt_callback(
             _clear_pending_prompt(context, chat_id)
             await safe_edit_message(
                 query,
-                "Anulowano własne polecenie.",
-                reply_markup=_prompt_keyboard(token),
+                "Anulowano poprawianie transkrypcji." if wants_correction else "Anulowano własne polecenie.",
+                reply_markup=_offer_keyboard(context, chat_id, token),
             )
             return
         await safe_edit_message(query, "Ta prośba nie jest już aktywna.")
         return
 
-    token = data.removeprefix("tr_prompt_")
+    token = data.removeprefix(prefix)
     transcript_context = _find_context(context, chat_id, token)
     if transcript_context is None:
         await safe_edit_message(
@@ -287,12 +307,27 @@ async def handle_transcript_prompt_callback(
         PendingTranscriptPrompt(
             transcript_token=token,
             requester_id=requester_id,
+            kind=CORRECTION_KIND if wants_correction else "analysis",
         ),
         legacy_key=_PENDING_LEGACY_KEY,
     )
     cancel_markup = InlineKeyboardMarkup(
-        [[InlineKeyboardButton("Anuluj", callback_data=f"tr_prompt_cancel_{token}")]]
+        [[InlineKeyboardButton("Anuluj", callback_data=f"{prefix}cancel_{token}")]]
     )
+    if wants_correction:
+        text = (
+            "Napisz, co poprawić. Dostaniesz cały poprawiony plik i listę zmian, "
+            "a reszta tekstu zostanie bez zmian.\n\n"
+            "Przykład: „Firma nazywa się Acme, nie Akme. Popraw też inne błędnie zapisane nazwy firm”.\n\n"
+            f"Maksymalna długość: {CUSTOM_PROMPT_MAX_CHARS} znaków."
+        )
+        if _transcript_has_speakers(transcript_context.transcript_path):
+            text += (
+                "\n\nJeśli chcesz podpisać rozmówców, zrób to przed poprawkami: "
+                "podpisywanie korzysta z pierwotnego tekstu."
+            )
+        await safe_edit_message(query, text, reply_markup=cancel_markup)
+        return
     await safe_edit_message(
         query,
         "Napisz, co mam zrobić z transkrypcją.\n\n"
@@ -386,6 +421,7 @@ async def handle_pending_transcript_prompt(
         )
         return True
 
+    is_correction = pending.kind == CORRECTION_KIND
     transcript_text = transcript_result.display_text
     if is_custom_analysis_input_too_long(transcript_text, prompt):
         await update.message.reply_text(
@@ -394,29 +430,46 @@ async def handle_pending_transcript_prompt(
         return True
 
     status_message = await update.message.reply_text(
-        "Analizuję transkrypcję według Twojego polecenia...\n"
-        "To może potrwać około minuty."
+        "Poprawiam transkrypcję...\nTo może potrwać kilka minut."
+        if is_correction
+        else "Wykonuję polecenie na transkrypcji...\nTo może potrwać kilka minut."
     )
     repeat_markup = _prompt_keyboard(
         pending.transcript_token,
         repeat=True,
         speakers=_transcript_has_speakers(transcript_context.transcript_path),
     )
-    job = _run_custom_analysis(
-        context,
-        chat_id=chat_id,
-        requester_id=requester_id,
-        prompt=prompt,
-        transcript_context=transcript_context,
-        transcript_text=transcript_text,
-        api_key=api_key,
-        status_message=status_message,
-        repeat_markup=repeat_markup,
-    )
+    if is_correction:
+        job = _run_correction(
+            context,
+            chat_id=chat_id,
+            requester_id=requester_id,
+            prompt=prompt,
+            transcript_context=transcript_context,
+            api_key=api_key,
+            status_message=status_message,
+            repeat_markup=repeat_markup,
+        )
+    else:
+        job = _run_custom_analysis(
+            context,
+            chat_id=chat_id,
+            requester_id=requester_id,
+            prompt=prompt,
+            transcript_context=transcript_context,
+            transcript_text=transcript_text,
+            api_key=api_key,
+            status_message=status_message,
+            repeat_markup=repeat_markup,
+        )
     await _schedule_job(
         context, update, job,
         status_message=status_message,
-        failure_text="Nie udało się uruchomić analizy. Spróbuj ponownie.",
+        failure_text=(
+            "Nie udało się uruchomić poprawiania. Spróbuj ponownie."
+            if is_correction
+            else "Nie udało się uruchomić analizy. Spróbuj ponownie."
+        ),
         failure_markup=repeat_markup,
     )
     return True
@@ -493,14 +546,98 @@ async def _run_custom_analysis(
             "",
             "transcription_custom_prompt",
         )
-        await status_message.edit_text(
-            "Własna analiza została wysłana.",
+        await status_message.edit_text("Polecenie wykonane, wynik jest poniżej.")
+        # Below the answer: on the status message above it the buttons went unnoticed.
+        await context.bot.send_message(
+            chat_id=chat_id,
+            text="Możesz zadać kolejne polecenie albo poprawić transkrypcję.",
             reply_markup=repeat_markup,
         )
     except Exception as exc:
         logging.exception("Custom transcript analysis delivery failed: %s", exc)
         await status_message.edit_text(
             "Wystąpił błąd podczas wykonywania polecenia. Spróbuj ponownie.",
+            reply_markup=repeat_markup,
+        )
+
+
+async def _run_correction(
+    context: ContextTypes.DEFAULT_TYPE,
+    *,
+    chat_id: int,
+    requester_id: int,
+    prompt: str,
+    transcript_context: TranscriptContext,
+    api_key: str,
+    status_message,
+    repeat_markup: InlineKeyboardMarkup,
+) -> None:
+    """Correct the transcript, send it whole and offer the next change on the new file."""
+
+    title = transcript_context.title
+    try:
+        result = await generate_corrected_transcript_artifact(
+            transcript_path=transcript_context.transcript_path,
+            prompt=prompt,
+            sanitized_title=sanitize_filename(title),
+            output_dir=os.path.dirname(transcript_context.transcript_path) or ".",
+            executor=_executor,
+            artifact_id=secrets.token_hex(4),
+            api_key=api_key,
+        )
+        if result is None:
+            await status_message.edit_text(
+                "Nie udało się poprawić transkrypcji. Spróbuj ponownie.",
+                reply_markup=repeat_markup,
+            )
+            return
+
+        # Plain text: transcript fragments may contain Markdown characters.
+        await send_long_message(
+            context.bot, chat_id, result.changes_text, header=f"Poprawki: {title}\n\n", parse_mode=None,
+        )
+        if result.corrected_path is None:
+            await status_message.edit_text("Transkrypcja pozostała bez zmian, szczegóły są poniżej.")
+            await context.bot.send_message(
+                chat_id=chat_id,
+                text="Możesz opisać poprawki inaczej.",
+                reply_markup=repeat_markup,
+            )
+            return
+
+        with open(result.corrected_path, "rb") as file_obj:
+            await context.bot.send_document(
+                chat_id=chat_id,
+                document=file_obj,
+                filename=os.path.basename(result.corrected_path),
+                caption=f"Cała poprawiona transkrypcja: {title}"[:200],
+                read_timeout=60,
+                write_timeout=60,
+            )
+        record_download_for(context, requester_id, title, "", "transcription_correction")
+        await status_message.edit_text("Transkrypcja poprawiona, plik jest poniżej.")
+        token = register_transcript_context(
+            context,
+            chat_id=chat_id,
+            requester_id=requester_id,
+            transcript_path=result.corrected_path,
+            title=title,
+        )
+        await context.bot.send_message(
+            chat_id=chat_id,
+            text="Kolejne poprawki i polecenia wykonam już na poprawionej wersji.",
+            reply_markup=_prompt_keyboard(token, repeat=True) if token else repeat_markup,
+        )
+    except CorrectionTooLarge:
+        await status_message.edit_text(
+            "Zmian jest zbyt dużo na jeden raz, więc nic nie poprawiłem. "
+            "Podziel polecenie na mniejsze, np. najpierw same nazwy firm.",
+            reply_markup=repeat_markup,
+        )
+    except Exception as exc:
+        logging.exception("Transcript correction delivery failed: %s", exc)
+        await status_message.edit_text(
+            "Wystąpił błąd podczas poprawiania transkrypcji. Spróbuj ponownie.",
             reply_markup=repeat_markup,
         )
 

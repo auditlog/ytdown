@@ -188,7 +188,8 @@ def test_pending_prompt_generates_message_and_markdown_result(tmp_path, monkeypa
         for call in context.bot.send_message.await_args_list
     )
     assert runtime.session_store.get_field(10, "pending_transcript_prompt") is None
-    final_markup = status_message.edit_text.await_args.kwargs["reply_markup"]
+    # The buttons come last, below the answer.
+    final_markup = context.bot.send_message.await_args.kwargs["reply_markup"]
     assert final_markup.inline_keyboard[0][0].callback_data == f"tr_prompt_{token}"
 
 
@@ -329,7 +330,7 @@ def test_offer_adds_speaker_buttons_when_two_voices_were_heard(tmp_path):
 
     kwargs = context.bot.send_message.await_args.kwargs
     assert _callback_data(kwargs["reply_markup"]) == [
-        f"tr_prompt_{token}", f"tr_spk_auto_{token}", f"tr_spk_hint_{token}",
+        f"tr_prompt_{token}", f"tr_fix_{token}", f"tr_spk_auto_{token}", f"tr_spk_hint_{token}",
     ]
     assert "kilka osób" in kwargs["text"]
 
@@ -343,7 +344,7 @@ def test_offer_has_no_speaker_buttons_for_a_single_voice(tmp_path):
     ))
 
     kwargs = context.bot.send_message.await_args.kwargs
-    assert _callback_data(kwargs["reply_markup"]) == [f"tr_prompt_{token}"]
+    assert _callback_data(kwargs["reply_markup"]) == [f"tr_prompt_{token}", f"tr_fix_{token}"]
     assert "kilka osób" not in kwargs["text"]
 
 

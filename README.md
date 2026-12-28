@@ -182,6 +182,8 @@ for TLS, revalidate redirects and enforce download limits.
 - Automatyczna transkrypcja audio (ElevenLabs Scribe v2 przez OpenRouter), z rozróżnianiem mówców
 - **Rozpoznawanie rozmówców** — gdy w nagraniu słychać kilka osób, bot może je podpisać (Claude Sonnet 5.5), także na podstawie podanej listy uczestników
 - **Napisy YouTube jako źródło transkrypcji** — natychmiastowe pobieranie napisów (manualnych lub automatycznych) bez zużycia tokenów AI
+- **Poprawianie transkrypcji** — opisujesz zmiany, a bot odsyła cały poprawiony plik i listę poprawek; reszta tekstu zostaje słowo w słowo (Claude Sonnet 5.6)
+- Własne polecenia do transkrypcji (Claude Sonnet 5.6)
 - Generowanie podsumowań transkrypcji (Claude Haiku 4.5 przez OpenRouter)
 - **Transkrypcja przesłanych plików audio** — wiadomości głosowe, pliki audio i dokumenty audio (np. notatki głosowe z WhatsApp)
 - **Transkrypcja przesłanych plików video** — ekstrakcja audio z MP4, MKV, AVI, MOV, WebM
@@ -699,6 +701,7 @@ ytdown/
 │   ├── transcription_limits.py     # Stałe limitów, heurystyki tokenów, progi czasowe
 │   ├── transcription_chunking.py   # Dzielenie MP3 na części (silence detection, split)
 │   ├── transcription_providers.py  # Adaptery OpenRouter: Scribe v2 (transkrypcja) i Claude (podsumowania)
+│   ├── transcript_corrections.py   # Poprawki transkrypcji: model podaje zamiany, kod je wstawia
 │   ├── speakers.py                 # Dane o mówcach przy transkrypcji i ich nazywanie przez Claude Sonnet
 │   ├── transcription_pipeline.py   # Orkiestracja pipeline'u transkrypcji MP3
 │   ├── mcp/                         # MCP tools, jobs, private HTTP/stdio and SSH bridge
@@ -871,7 +874,7 @@ Ten projekt jest dostępny na licencji MIT.
 - [python-telegram-bot](https://github.com/python-telegram-bot/python-telegram-bot) - API Telegram
 - [OpenRouter](https://openrouter.ai/) - dostęp do wszystkich modeli AI jednym kluczem
 - [ElevenLabs Scribe](https://elevenlabs.io/) - transkrypcja audio z rozróżnianiem mówców
-- [Anthropic Claude](https://www.anthropic.com/) - podsumowania (Haiku 4.5) i rozpoznawanie rozmówców (Sonnet 5.5)
+- [Anthropic Claude](https://www.anthropic.com/) - podsumowania (Haiku 4.5) i rozpoznawanie rozmówców (Sonnet 5.5), poprawki i własne polecenia (Sonnet 5.6)
 
 ## Language Policy
 
