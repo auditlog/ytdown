@@ -68,7 +68,7 @@ def split_mp3(file_path, output_dir, max_size_mb=MAX_MP3_PART_SIZE_MB):
 
 
 def transcribe_audio(file_path, api_key, language=None):
-    """Transcribe one audio file with Scribe v2 through OpenRouter."""
+    """Transcribe one audio file with Scribe v3 through OpenRouter."""
 
     # Security contract preserved in facade: provider logs use response.text[:500] truncation.
     return _transcribe_audio(

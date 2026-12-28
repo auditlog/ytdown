@@ -30,6 +30,7 @@ def transcribe_mp3_file(
     progress_callback=None,
     language=None,
     *,
+    known_people=(),
     cancellation: "JobCancellation | None" = None,
     get_api_key_fn=get_api_key,
     split_mp3_fn=split_mp3,
@@ -42,6 +43,9 @@ def transcribe_mp3_file(
     Speaker turns of every part go to a data file next to the transcript
     (bot/speakers.py) for the optional speaker naming step. There is no AI
     correction: Scribe's text is used as returned, minus sound tags.
+
+    ``known_people`` are names from the recording's description. Scribe gets them
+    as key terms, and they are stored for the speaker naming step.
 
     When ``cancellation.event`` becomes set between chunks, processing
     stops and the function returns None (no transcription text).
@@ -66,6 +70,8 @@ def transcribe_mp3_file(
         _remove_temp_dir(rmtree_fn, temp_dir)
         return None
 
+    # Left out when empty: key terms are charged extra.
+    keyterms = {"keyterms": tuple(known_people)} if known_people else {}
     transcriptions = []
     speaker_parts = []
     timed_words = []
@@ -112,7 +118,7 @@ def transcribe_mp3_file(
             )
 
         # No context from the previous part: OpenRouter ignores a prompt.
-        result = transcribe_audio_fn(part_path, api_key, language=language)
+        result = transcribe_audio_fn(part_path, api_key, language=language, **keyterms)
         transcription = result.text.strip() if result else ""
         output_part_num = get_part_number_fn(os.path.basename(part_path)) or (index + 1)
 
@@ -189,7 +195,7 @@ def transcribe_mp3_file(
     logging.info("All transcriptions combined and saved to %s", transcript_md_path)
 
     try:
-        save_speaker_parts(transcript_md_path, speaker_parts)
+        save_speaker_parts(transcript_md_path, speaker_parts, known_people=known_people)
         save_timeline(transcript_md_path, timed_words,
                       complete=all_chunks_present and failed_parts == 0
                       and timed_parts == len(part_files))

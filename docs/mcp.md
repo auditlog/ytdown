@@ -124,7 +124,7 @@ Missing 7z, insufficient disk space, or exceeding the media limit produces a saf
 job error instead of advertising an incomplete output.
 The requested video quality is retained in the job record.
 
-Transcription uses ElevenLabs Scribe v2 through OpenRouter and has no AI
+Transcription uses ElevenLabs Scribe v3 through OpenRouter and has no AI
 correction step. Choose `transcribe` and let the calling assistant summarize
 the result to avoid an extra paid Claude call. Provider subscriptions in the
 ChatGPT/Claude UI do not supply these server-side API credentials.

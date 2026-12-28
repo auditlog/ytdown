@@ -15,10 +15,12 @@ from bot.services.download_service import send_progress_update
 from bot.speakers import (
     format_speaker_summary,
     identify_speakers,
+    load_known_people,
     load_speaker_parts,
     name_speakers,
     render_labeled_transcript,
 )
+from bot.transcript_corrections import correct_transcript, format_changes
 from bot.transcription_limits import is_text_too_long_for_summary
 from bot.transcription_pipeline import transcribe_mp3_file
 from bot.transcription_providers import (
@@ -52,6 +54,14 @@ class CustomAnalysisResult:
 
     analysis_text: str
     analysis_path: str
+
+
+@dataclass
+class CorrectedTranscriptResult:
+    """What changed, and the complete corrected transcript; no path when nothing changed."""
+
+    changes_text: str
+    corrected_path: str | None
 
 
 @dataclass
@@ -123,6 +133,7 @@ async def run_transcription_with_progress(
     executor: Any,
     status_callback: Callable[[str], Any],
     cancellation: "JobCancellation | None" = None,
+    known_people: tuple[str, ...] = (),
 ) -> str | None:
     """Run the MP3 transcription pipeline and forward progress updates.
 
@@ -144,6 +155,7 @@ async def run_transcription_with_progress(
             progress_callback,
             language=None,
             cancellation=cancellation,
+            known_people=known_people,
         ),
     )
 
@@ -256,6 +268,45 @@ async def generate_custom_analysis_artifact(
     )
 
 
+async def generate_corrected_transcript_artifact(
+    *,
+    transcript_path: str,
+    prompt: str,
+    sanitized_title: str,
+    output_dir: str,
+    executor: Any,
+    api_key: str,
+    artifact_id: str | None = None,
+) -> CorrectedTranscriptResult | None:
+    """Correct a transcript and save it whole under a new name.
+
+    The source file stays as it was, so a bad correction can be repeated from
+    it. Raises CorrectionTooLarge when the changes do not fit in one reply.
+    See also: bot/transcript_corrections.py.
+    """
+
+    transcript = load_transcript_result(transcript_path)
+    loop = asyncio.get_event_loop()
+    correction = await loop.run_in_executor(
+        executor,
+        lambda: correct_transcript(transcript.display_text, prompt, api_key=api_key),
+    )
+    if correction is None:
+        return None
+    changes_text = format_changes(correction)
+    if correction.text == transcript.display_text:
+        return CorrectedTranscriptResult(changes_text=changes_text, corrected_path=None)
+
+    heading = transcript.transcript_text[: len(transcript.transcript_text) - len(transcript.display_text)]
+    corrected_path = os.path.join(
+        output_dir,
+        f"{sanitized_title}_corrected_{_artifact_suffix(artifact_id)}.md",
+    )
+    with open(corrected_path, "w", encoding="utf-8") as file_obj:
+        file_obj.write(heading + correction.text)
+    return CorrectedTranscriptResult(changes_text=changes_text, corrected_path=corrected_path)
+
+
 def _artifact_suffix(artifact_id: str | None) -> str:
     suffix = artifact_id or datetime.now().strftime("%Y%m%d_%H%M%S_%f")
     return "".join(char for char in suffix if char.isalnum() or char in "-_")[:32]
@@ -282,10 +333,11 @@ async def generate_speaker_labels_artifact(
     if not parts:
         return None
 
+    known_people = load_known_people(transcript_path)
     loop = asyncio.get_event_loop()
     identification = await loop.run_in_executor(
         executor,
-        lambda: identify_speakers(parts, hints, api_key=api_key),
+        lambda: identify_speakers(parts, hints, api_key=api_key, known_people=known_people),
     )
     if identification is None:
         return None

@@ -77,7 +77,7 @@ def test_transcribe_audio_sends_scribe_request_with_speakers_and_clean_text(monk
     url, kwargs = calls[0]
     assert url == "https://openrouter.ai/api/v1/audio/transcriptions"
     assert kwargs["headers"]["Authorization"] == "Bearer or-key"
-    assert kwargs["data"]["model"] == "elevenlabs/scribe-v2"
+    assert kwargs["data"]["model"] == "elevenlabs/scribe-v3"
     assert kwargs["data"]["response_format"] == "verbose_json"
     assert kwargs["data"]["timestamp_granularities[]"] == "word"
     options = json.loads(kwargs["data"]["provider"])["options"]["elevenlabs"]
@@ -85,6 +85,23 @@ def test_transcribe_audio_sends_scribe_request_with_speakers_and_clean_text(monk
     name, body, mime = kwargs["files"]["file"]
     assert (name, mime) == ("audio.mp3", "audio/mpeg")
     assert body == b"x" * 100
+
+
+def test_transcribe_audio_never_sends_the_local_file_name(monkeypatch, tmp_path):
+    # OpenRouter answers 400 'Missing required "file" field' when a large
+    # upload has a non-ASCII name, so the title must stay out of the request.
+    audio_file = tmp_path / "Dłuższa rozmowa - pracę_part1.mp3"
+    audio_file.write_bytes(b"x" * 100)
+    captured = {}
+
+    def fake_post(_url, **kwargs):
+        captured.update(kwargs["files"])
+        return _Resp(payload=_scribe_payload())
+
+    monkeypatch.setattr(providers.requests, "post", fake_post)
+    providers.transcribe_audio(str(audio_file), "or-key", requests_module=providers.requests)
+
+    assert captured["file"][0] == "audio.mp3"
 
 
 def test_transcribe_audio_passes_language_when_given(monkeypatch, tmp_path):
@@ -99,6 +116,24 @@ def test_transcribe_audio_passes_language_when_given(monkeypatch, tmp_path):
     providers.transcribe_audio(str(audio_file), "or-key", language="pl", requests_module=providers.requests)
 
     assert captured["language"] == "pl"
+
+
+def test_transcribe_audio_sends_keyterms_only_when_given(monkeypatch, tmp_path):
+    audio_file = _audio(tmp_path)
+    sent = []
+
+    def fake_post(_url, **kwargs):
+        sent.append(kwargs["data"])
+        return _Resp(payload=_scribe_payload())
+
+    monkeypatch.setattr(providers.requests, "post", fake_post)
+    providers.transcribe_audio(str(audio_file), "key", requests_module=providers.requests)
+    providers.transcribe_audio(
+        str(audio_file), "key", keyterms=("Anna Nowak", "Jan"), requests_module=providers.requests,
+    )
+
+    assert "keyterms[]" not in sent[0]
+    assert sent[1]["keyterms[]"] == ["Anna Nowak", "Jan"]
 
 
 def test_transcribe_audio_strips_sound_tags_from_text(monkeypatch, tmp_path):
@@ -275,7 +310,7 @@ def test_chat_completion_returns_none_for_a_malformed_body(monkeypatch):
 # --- summaries and custom analyses -------------------------------------------
 
 
-def test_generate_summary_uses_haiku_through_openrouter(monkeypatch):
+def test_generate_summary_uses_sonnet_through_openrouter(monkeypatch):
     captured = {}
 
     def fake_post(url, **kwargs):
@@ -290,8 +325,8 @@ def test_generate_summary_uses_haiku_through_openrouter(monkeypatch):
 
     assert result == "Streszczenie"
     assert captured["url"].endswith("/chat/completions")
-    assert captured["model"] == "anthropic/claude-haiku-4.5"
-    assert captured["max_tokens"] == 8192
+    assert captured["model"] == "anthropic/claude-sonnet-5.6"
+    assert captured["max_tokens"] == 12288
     assert captured["messages"][0]["content"].endswith("tekst")
     assert "punktów" in captured["messages"][0]["content"]
 
@@ -366,7 +401,7 @@ def test_generate_custom_analysis_separates_instruction_from_transcript(monkeypa
     )
 
     assert result == "custom result"
-    assert captured["model"] == "anthropic/claude-haiku-4.5"
+    assert captured["model"] == "anthropic/claude-sonnet-5.6"
     system, user = captured["messages"]
     assert system["role"] == "system"
     assert "source material" in system["content"]

@@ -231,7 +231,7 @@ def test_identify_speakers_asks_sonnet_for_a_schema_bound_map(monkeypatch):
 
     assert result.people[0].name == "Karolina"
     assert captured["api_key"] == "or-key"
-    assert captured["model"] == "anthropic/claude-sonnet-5.5"
+    assert captured["model"] == "anthropic/claude-sonnet-5.6"
     response_format = captured["response_format"]
     assert response_format["type"] == "json_schema"
     assert response_format["json_schema"]["strict"] is True
@@ -271,3 +271,44 @@ def test_turns_without_a_speaker_stay_in_the_text_without_a_name():
     assert "P3:S?" not in named
     assert "[P3" not in speakers.build_labeled_lines(parts)
     assert text.split("\n\n")[-1] == "[brak transkrypcji tego fragmentu]"
+
+
+# --- names from the recording's description -------------------------------------
+
+
+def test_people_from_metadata_keeps_only_names_scribe_accepts():
+    info = {
+        "creators": ["Anna  Nowak"],
+        "cast": ["Jan Kowalski-Zieliński", "Anna Nowak", "[Gość]", "x" * 51, "a b c d e f", None, ""],
+    }
+
+    assert speakers.people_from_metadata(info) == ("Anna Nowak", "Jan Kowalski-Zieliński")
+    assert speakers.people_from_metadata({"creators": "Anna"}) == ()
+    assert speakers.people_from_metadata(None) == ()
+
+
+def test_known_people_are_stored_and_old_files_have_none(tmp_path):
+    transcript = tmp_path / "talk_transcript.md"
+    speakers.save_speaker_parts(str(transcript), _parts(), known_people=("Anna Nowak",))
+    assert speakers.load_known_people(str(transcript)) == ("Anna Nowak",)
+    assert speakers.load_speaker_parts(str(transcript)) == _parts()
+
+    path = speakers.sidecar_path_for(str(transcript))
+    with open(path, encoding="utf-8") as file_obj:
+        payload = json.load(file_obj)
+    del payload["known_people"]
+    with open(path, "w", encoding="utf-8") as file_obj:
+        json.dump(payload, file_obj)
+    assert speakers.load_known_people(str(transcript)) == ()
+    assert speakers.load_known_people(str(tmp_path / "missing_transcript.md")) == ()
+
+
+def test_identify_speakers_shows_description_names_apart_from_hints(monkeypatch):
+    captured = {}
+    monkeypatch.setattr(speakers, "chat_completion", lambda *_a, **kwargs: captured.update(kwargs) or _reply())
+
+    speakers.identify_speakers(_parts(), "Karolina", api_key="key", known_people=("Anna Nowak",))
+
+    content = captured["messages"][1]["content"]
+    assert "<description>\nAnna Nowak\n</description>" in content
+    assert "<hints>\nKarolina\n</hints>" in content

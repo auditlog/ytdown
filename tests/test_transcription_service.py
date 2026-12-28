@@ -33,7 +33,7 @@ def test_run_transcription_with_progress_returns_transcript_path(monkeypatch, tm
     monkeypatch.setattr(
         ts,
         "transcribe_mp3_file",
-        lambda source_path, output_dir, progress_callback, language=None, cancellation=None: (
+        lambda source_path, output_dir, progress_callback, language=None, cancellation=None, known_people=(): (
             progress_callback("step 1"),
             str(tmp_path / "audio_transcript.md"),
         )[1],
@@ -137,7 +137,7 @@ def test_run_transcription_with_progress_survives_a_failed_status_edit(monkeypat
     source = tmp_path / "audio.mp3"
     source.write_bytes(b"x")
 
-    def slow_pipeline(source_path, output_dir, progress_callback, language=None, cancellation=None):
+    def slow_pipeline(source_path, output_dir, progress_callback, language=None, cancellation=None, known_people=()):
         progress_callback("Transkrypcja części 1/2")
         time_module.sleep(2.5)  # long enough for the status loop to try an edit
         return str(tmp_path / "audio_transcript.md")
@@ -174,7 +174,7 @@ def test_generate_speaker_labels_artifact_writes_named_transcript(monkeypatch, t
     ), unmatched_hints=())
     calls = {}
 
-    def fake_identify(parts, hints, *, api_key):
+    def fake_identify(parts, hints, *, api_key, known_people=()):
         calls.update(parts=parts, hints=hints, api_key=api_key)
         return identification
 
@@ -214,3 +214,49 @@ def test_generate_speaker_labels_artifact_returns_none_without_speaker_data(monk
     ))
 
     assert result is None
+
+
+def test_names_from_the_description_reach_scribe_and_the_speaker_step(monkeypatch, tmp_path):
+    """The names go to Scribe as key terms and to Sonnet as a suggestion."""
+
+    import asyncio
+    from concurrent.futures import ThreadPoolExecutor
+
+    from bot import speakers, transcription_pipeline
+    from bot.transcription_providers import SpeakerTurn, TranscribedPart
+
+    source = tmp_path / "talk.mp3"
+    source.write_bytes(b"x")
+    seen = {}
+
+    def fake_scribe(_path, _key, language=None, keyterms=()):
+        seen["keyterms"] = keyterms
+        return TranscribedPart(text="Dzień dobry.", turns=(SpeakerTurn(0, 0.0, 1.0, "Dzień dobry."),))
+
+    def pipeline(*args, **kwargs):
+        return transcription_pipeline.transcribe_mp3_file(
+            *args, **kwargs, get_api_key_fn=lambda: "key", transcribe_audio_fn=fake_scribe,
+        )
+
+    monkeypatch.setattr(ts, "transcribe_mp3_file", pipeline)
+
+    def fake_identify(_parts, _hints, **kwargs):
+        seen["known_people"] = kwargs["known_people"]
+        return speakers.SpeakerIdentification(people=(), unmatched_hints=())
+
+    monkeypatch.setattr(ts, "identify_speakers", fake_identify)
+
+    async def scenario():
+        with ThreadPoolExecutor(1) as executor:
+            transcript = await ts.run_transcription_with_progress(
+                source_path=str(source), output_dir=str(tmp_path), executor=executor,
+                status_callback=_noop_status, known_people=("Anna Nowak",),
+            )
+            await ts.generate_speaker_labels_artifact(
+                transcript_path=transcript, title="Talk", sanitized_title="Talk", hints="",
+                output_dir=str(tmp_path), executor=executor, api_key="key",
+            )
+
+    asyncio.run(scenario())
+
+    assert seen == {"keyterms": ("Anna Nowak",), "known_people": ("Anna Nowak",)}

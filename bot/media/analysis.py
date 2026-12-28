@@ -17,10 +17,12 @@ from bot.media.store import MediaError
 from bot.media.timeline import Segment, checked_segment
 from bot.transcription_providers import (
     OPENROUTER_API_URL,
-    SUMMARY_MODEL,
     chat_completion,
     get_api_key,
 )
+
+# Separate from the transcript models: the studio sends many more requests.
+MEDIA_MODEL = "anthropic/claude-haiku-4.5"
 
 
 def json_reply(instruction: str, data: dict, *, purpose: str) -> dict:
@@ -32,7 +34,7 @@ def json_reply(instruction: str, data: dict, *, purpose: str) -> dict:
         raise MediaError("Za dużo tekstu do jednej analizy. Wybierz mniej materiałów.")
     reply = chat_completion(
         api_key,
-        model=SUMMARY_MODEL,
+        model=MEDIA_MODEL,
         messages=[
             {
                 "role": "system",
@@ -221,7 +223,7 @@ def analyze_images(paths: list[Path], query: str) -> dict:
             f"{OPENROUTER_API_URL}/responses",
             headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
             json={
-                "model": get_runtime_value("MEDIA_VISION_MODEL", SUMMARY_MODEL),
+                "model": get_runtime_value("MEDIA_VISION_MODEL", MEDIA_MODEL),
                 "input": [{"role": "user", "content": content}],
                 "max_output_tokens": 8192,
                 "text": {"format": {"type": "json_object"}},

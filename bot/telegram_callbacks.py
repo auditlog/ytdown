@@ -189,7 +189,7 @@ async def _route_callback(update: Update, context: ContextTypes.DEFAULT_TYPE, da
         await handle_playlist_callback(update, context, data)
         return
 
-    if data.startswith("tr_prompt_"):
+    if data.startswith(("tr_prompt_", "tr_fix_")):
         await handle_transcript_prompt_callback(update, context, data)
         return
 

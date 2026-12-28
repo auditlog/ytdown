@@ -107,8 +107,8 @@ def create_server(store: JobStore, *, port=8092, allowed_hosts=(), allowed_origi
     ) -> dict:
         """Start a YouTube job and return its ID immediately.
 
-        audio produces MP3; transcribe uses Scribe v2;
-        summarize uses Scribe v2 then Claude, both via OpenRouter (paid API calls).
+        audio produces MP3; transcribe uses Scribe v3;
+        summarize uses Scribe v3 then Claude, both via OpenRouter (paid API calls).
         info only fetches metadata.
         quality applies only to video: best (default) selects the highest available
         source resolution, including 4K/8K and higher. Named presets prefer formats
