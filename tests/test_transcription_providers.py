@@ -87,6 +87,23 @@ def test_transcribe_audio_sends_scribe_request_with_speakers_and_clean_text(monk
     assert body == b"x" * 100
 
 
+def test_transcribe_audio_never_sends_the_local_file_name(monkeypatch, tmp_path):
+    # OpenRouter answers 400 'Missing required "file" field' when a large
+    # upload has a non-ASCII name, so the title must stay out of the request.
+    audio_file = tmp_path / "Dłuższa rozmowa - pracę_part1.mp3"
+    audio_file.write_bytes(b"x" * 100)
+    captured = {}
+
+    def fake_post(_url, **kwargs):
+        captured.update(kwargs["files"])
+        return _Resp(payload=_scribe_payload())
+
+    monkeypatch.setattr(providers.requests, "post", fake_post)
+    providers.transcribe_audio(str(audio_file), "or-key", requests_module=providers.requests)
+
+    assert captured["file"][0] == "audio.mp3"
+
+
 def test_transcribe_audio_passes_language_when_given(monkeypatch, tmp_path):
     audio_file = _audio(tmp_path)
     captured = {}

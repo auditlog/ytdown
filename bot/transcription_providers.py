@@ -214,9 +214,9 @@ def transcribe_audio(
         logging.error("Error reading audio for transcription: %s", exc)
         return None
 
-    filename = os.path.basename(file_path)
-    if not filename.lower().endswith(".mp3"):
-        filename = filename.rsplit(".", 1)[0] + ".mp3"
+    # A fixed ASCII name: OpenRouter rejects large uploads (seen at 10 MB) with
+    # 400 'Missing required "file" field' when the name has non-ASCII letters.
+    filename = "audio.mp3"
     data = {
         "model": model,
         "response_format": "verbose_json",
